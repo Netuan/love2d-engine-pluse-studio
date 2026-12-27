@@ -33,6 +33,8 @@ jobs:
           if [ -f test/widget_test.dart ] && grep -q "MyApp" test/widget_test.dart; then
             rm -f test/widget_test.dart
           fi
+          # webview_flutter 4.10 pulls androidx.webkit 1.14.0, which needs AGP >= 8.1.1.
+          sed -i 's/id "com.android.application" version "8.1.0"/id "com.android.application" version "8.2.2"/' android/settings.gradle
       - name: Install Dart dependencies
         working-directory: app
         run: flutter pub get
