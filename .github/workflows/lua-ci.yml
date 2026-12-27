@@ -1,18 +1,19 @@
 name: Lua CI (Lint & Unit Tests)
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - "native/template/**/*.lua"
-      - "tests/**/*.lua"
+      - "native/template/**"
+      - "tests/**"
       - "tools/lua_lint.py"
       - "tools/run_lua_tests.lua"
       - ".github/workflows/lua-ci.yml"
   pull_request:
     paths:
-      - "native/template/**/*.lua"
-      - "tests/**/*.lua"
+      - "native/template/**"
+      - "tests/**"
       - "tools/lua_lint.py"
       - "tools/run_lua_tests.lua"
 
