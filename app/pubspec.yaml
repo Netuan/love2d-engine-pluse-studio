@@ -1,0 +1,26 @@
+name: pluse_studio
+description: Love2D Engine - Pluse Studio (portrait Tokyo Night mobile IDE)
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  flutter_secure_storage: ^9.2.2
+  webview_flutter: ^4.10.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - ../editor/index.html
+    - ../editor/styles/tokyo-night.css
+    - ../editor/src/editor-bridge.js

@@ -1,0 +1,31 @@
+name: Lua CI (Lint & Unit Tests)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "native/template/**/*.lua"
+      - "tests/**/*.lua"
+      - "tools/lua_lint.py"
+      - "tools/run_lua_tests.lua"
+      - ".github/workflows/lua-ci.yml"
+  pull_request:
+    paths:
+      - "native/template/**/*.lua"
+      - "tests/**/*.lua"
+      - "tools/lua_lint.py"
+      - "tools/run_lua_tests.lua"
+
+jobs:
+  lua-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LuaJIT & Lua 5.1
+        run: sudo apt-get update && sudo apt-get install -y luajit lua5.1
+      - name: Run Pluse Lua lint
+        run: python3 tools/lua_lint.py
+      - name: Run Lua unit tests (LuaJIT)
+        run: luajit tools/run_lua_tests.lua
+      - name: Run Lua unit tests (Lua 5.1)
+        run: lua5.1 tools/run_lua_tests.lua

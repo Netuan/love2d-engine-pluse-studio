@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Đóng gói editor/index.html + src/editor-bridge.js thành 1 file HTML tự chứa.
+
+Dùng: python3 tools/bundle_editor.py
+Xuất: editor/pluse-studio-preview.html
+"""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+EDITOR = ROOT / "editor"
+
+
+def main() -> None:
+    html = (EDITOR / "index.html").read_text(encoding="utf-8")
+    bridge = (EDITOR / "src" / "editor-bridge.js").read_text(encoding="utf-8")
+
+    marker = '<script src="src/editor-bridge.js"></script>'
+    if marker not in html:
+        raise SystemExit(f"Không tìm thấy {marker} trong editor/index.html")
+    inlined = f"<script>\n{bridge}\n  </script>"
+    out_html = html.replace(marker, inlined)
+    out = EDITOR / "pluse-studio-preview.html"
+    out.write_text(out_html, encoding="utf-8")
+
+    # Kiểm tra nhanh: không còn tham chiếu file ngoài
+    leftovers = [
+        line.strip()
+        for line in out_html.splitlines()
+        if ('src="' in line or "href=\"" in line)
+        and "<script" in line or ('src="' in line and '.js' in line)
+    ]
+    print(
+        f"OK -> {out} ({out.stat().st_size} bytes); "
+        f"external script còn lại: {len(leftovers)}"
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,57 @@
+:root {
+  --tn-bg-dark: #0c0e14;
+  --tn-bg: #11131c;
+  --tn-surface: #161925;
+  --tn-elevated: #1d2130;
+  --tn-selection: #253256;
+  --tn-border: #282e44;
+  --tn-border-strong: #3e4666;
+
+  --tn-fg: #e4e8f7;
+  --tn-fg-muted: #b8c2e0;
+  --tn-comment: #747fa6;
+
+  --tn-blue: #82aaff;
+  --tn-cyan: #89ddff;
+  --tn-purple: #c792ea;
+  --tn-green: #a9dc76;
+  --tn-teal: #73daca;
+  --tn-yellow: #ffd166;
+  --tn-orange: #ff9e64;
+  --tn-red: #ff757f;
+
+  --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  height: 100%;
+  background: var(--tn-bg-dark);
+  color: var(--tn-fg);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+/* High-contrast Lua syntax tokens */
+.tok-kw { color: var(--tn-purple); font-weight: 600; }
+.tok-fn { color: var(--tn-blue); }
+.tok-str { color: var(--tn-green); }
+.tok-num { color: var(--tn-orange); }
+.tok-com { color: var(--tn-comment); font-style: italic; }
+.tok-api { color: var(--tn-cyan); }
+.tok-prop { color: var(--tn-teal); }
+.tok-op { color: var(--tn-fg-muted); }

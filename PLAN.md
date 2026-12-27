@@ -1,0 +1,146 @@
+# PLAN — Love2D Engine · Pluse Studio
+
+> Cập nhật: 27/12/2026. Tài liệu kế hoạch dự án (chưa phải code).
+
+## 1. Mục tiêu và các quyết định đã chốt
+
+- **Sản phẩm:** app native **Android + iOS** (không phải web) để viết và chạy game LÖVE/Lua trên điện thoại, tích hợp AI viết code và hệ thống đa agent.
+- **Stack:** Flutter (Dart) làm vỏ app; nhúng runtime **LÖVE native** (love-android / love-ios, LÖVE 12.x, giấy phép zlib); HTML/CSS/JS chỉ dùng cho editor (CodeMirror 6) và hiển thị nội dung AI.
+- **Phân phối:** Android cài APK trực tiếp; iOS xuất IPA ký bằng **eSign**. Chưa lên App Store.
+- **"Server":** dùng **GitHub** thay cho VPS:
+  - Mỗi project = 1 GitHub repo private (hoặc folder trong repo chung).
+  - Đọc/ghi file qua GitHub Contents / Git Data API, kèm `sha` để phát hiện xung đột.
+  - Đăng nhập bằng GitHub OAuth (device flow) hoặc fine-grained PAT; token lưu trong secure storage.
+  - Kiểm chứng code bằng **GitHub Actions** (lint + unit test Lua → commit status).
+- **AI (chốt 27/12/2026 — GitHub Models đã bị khai tử từ 30/07/2026):** không còn dùng GitHub Models. **Đã chốt: OpenRouter là provider mặc định** + **1 adapter OpenAI-compatible** dùng chung cho các preset BYOK (Gemini, OpenAI, DeepSeek, Groq, Ollama, custom URL). OpenRouter có ~500 model (Claude, GPT, Gemini, DeepSeek, Qwen…; nhóm `:free` giới hạn lượt), đăng nhập bằng OAuth PKCE hoặc API key lưu secure storage. Đã thay `GitHubModelsProvider` bằng `OpenAiCompatibleProvider` (chat, streaming SSE, listModels, lỗi có status code) trong `app/lib/services/ai/ai_provider.dart`; còn chờ key thật để probe trực tiếp.
+- **Teamwork (MVP):** chỉ **hiển thị người kia đang sửa file nào** (presence theo file) + **soft lock** tránh ghi đè. **Không chat chữ trong app**, **không sửa đồng thời realtime/CRDT**.
+- **Thứ tự triển khai:** làm code/tool layer + 1 trợ lý AI viết code trước → teamwork → multi-agent.
+
+## 2. Kiến trúc
+
+```
+Flutter app (Android / iOS)
+ ├─ Project & file manager  ── GitHub API (Contents/Git Data, SHA, commit)
+ ├─ Editor Lua (WebView CodeMirror 6)
+ ├─ Game runner ── MethodChannel ── LÖVE native (Android .so / iOS framework)
+ ├─ AI Chat + quota panel ── Provider adapter (OpenAI-compatible: OpenRouter / BYOK)
+ ├─ Presence + soft lock ── branch `presence` (poll 10–15s, ETag)
+ └─ Tool layer (list/read/write/patch/run/log/verify) — nền cho AI & agent
+GitHub repo (mỗi project)
+ ├─ nhánh main: code game (main.lua, conf.lua, ...)
+ ├─ nhánh `presence`: presence/<login>.json
+ ├─ .pluse/project.json: Project Brief (mục tiêu, quy ước, cấu trúc)
+ └─ GitHub Actions: lint Lua + unit test → check run
+```
+
+### Thành phần chính
+
+1. **Flutter shell:** quản lý project, cây file, editor, chat AI, quota, cài đặt, màn hình chạy game.
+2. **LÖVE native:** dùng lại mã nguồn love-android / love-ios, không viết lại engine. MVP mở màn hình game native full-screen; sau nâng lên PlatformView để preview trong editor.
+3. **Tool layer:** các hàm thuần `list_files`, `read_file`, `write_file/patch`, `run_game`, `get_logs`, `verify_task`. AI và agent chỉ gọi các hàm này.
+4. **GitHub service:** auth, tạo repo, đọc/ghi file kèm SHA, commit, branch presence, đọc check run của Actions.
+5. **AI service:** provider adapter (OpenAI-compatible) gọi OpenRouter/BYOK, streaming chat, function calling, đếm token/quota theo ngày/model. (GitHub Models đã retired 30/07/2026 — không dùng.)
+
+## 3. Cấu trúc thư mục dự kiến
+
+```
+/app                     Flutter app (lib/, android/, ios/)
+  lib/features/          editor, projects, runner, chat, presence, settings
+  lib/services/          github, ai, tools, quota
+/native                  mã nhúng LÖVE (love-android, love-ios) + patch
+/editor                  bundle CodeMirror 6 (HTML/CSS/JS)
+/docs                    tài liệu, PLAN.md
+/tools                   script kiểm tra, build, test
+```
+
+## 4. Lộ trình
+
+### Phase 0 — Khảo sát & kiểm chứng
+- [ ] Thử GitHub API: OAuth device flow / PAT → tạo repo → ghi file kèm SHA → conflict khi SHA cũ. *(Đã có script `tools/verify_phase0.mjs`; đang chờ đăng nhập `gh auth login` hoặc `GITHUB_TOKEN`)*
+- [ ] Thử branch `presence` + polling ETag giữa 2 tài khoản. *(Đã có code `app/lib/services/github/github_service.dart` + probe trong `tools/verify_phase0.mjs`; chờ repo & token)*
+- [ ] Chốt + thử AI provider thay GitHub Models (**đã chốt OpenRouter mặc định + BYOK preset**; đã có adapter `OpenAiCompatibleProvider`; chờ API key/OAuth để gọi thử thật streaming/401/429 và ghi bằng chứng)
+- [ ] Thử GitHub Actions: workflow lint + unit test Lua, đọc check run. *(Đã tạo `.github/workflows/lua-ci.yml`; lint + unit test đã pass local trên LuaJIT 2.1 và Lua 5.1.5, chưa push lên GitHub để xem check run)*
+- [ ] Kiểm chứng Flutter + LÖVE native chạy "Hello" trên Android (và iOS qua CI/macOS). *(Chưa có `flutter`/`dart`/`java`/Android SDK/`love` local; đã tạo template `native/template/` và workflow CI)*
+- [ ] Chốt cách build: cài toolchain local hay build APK/IPA bằng GitHub Actions. *(Đề xuất: GitHub Actions CI — đã chuẩn bị `.github/workflows/flutter-android.yml` và `flutter-ios.yml`)*
+
+### Ghi nhận tiến độ dựng nền (27/12/2026)
+- Đã kiểm tra môi trường qua `tools/check_env.sh`: có `lua` 5.1.5, `luajit` 2.1, `node` v26.13.1, `pnpm` 12.22.0, `python3` 3.14.10, `git`, `gh` 2.105.0 (chưa login). Thiếu `flutter`, `dart`, `java`, `javac`, `gradle`, `adb`, `love`, `luacheck`, `busted`.
+- Đã dựng khung thư mục theo kiến trúc: `/app`, `/editor`, `/native/template`, `/tests`, `/tools`, `/docs`, `/.pluse`, `/.github/workflows`.
+- Đã thiết kế UI màn hình dọc theme **Tokyo Night** (`docs/DESIGN_TOKYO_NIGHT.md`, `app/lib/theme/tokyo_night.dart`, `editor/styles/tokyo-night.css`, bản xem trước tương tác offline `editor/index.html`).
+- Đã kiểm chứng thực tế local: `tools/lua_lint.py` (5/5 file, 0 lỗi, 0 cảnh báo), `tools/run_lua_tests.lua` (5/5 pass trên cả LuaJIT và Lua 5.1), `editor/src/editor-bridge.js` + JS trong `editor/index.html` pass `node --check`.
+- **Chưa kiểm chứng được do thiếu SDK/token:** `flutter analyze`/build APK/IPA, LÖVE native runner, và các API GitHub live.
+- **Khai tử GitHub Models (kiểm chứng 27/12/2026):** `docs.github.com/github-models` + GitHub Changelog 30/07/2026 xác nhận GitHub Models đã retired hoàn toàn (playground, model catalog, inference API, BYOK). Đã bỏ khỏi kế hoạch AI; người dùng đã chốt **OpenRouter mặc định + BYOK presets**.
+- **Quyết định editor (27/12/2026):** dùng editor prototype hiện tại (`editor/index.html`, 0 dependency, chạy ngay trong WebView/offline preview) cho MVP; **CodeMirror 6 chỉ thay thế sau khi test bàn phím/IME trên máy Android thật qua APK** (overlay textarea có rủi ro với Gboard/IME). Đã tối ưu hiệu năng prototype: highlight tăng dần theo dòng, gutter tăng dần, bỏ đo layout khi tắt word wrap, quét autocomplete có giới hạn, không rebuild tab mỗi phím; bằng chứng smoke test jsdom ghi trong `docs/phase0-results.md`.
+- **GitHub auth (hướng dẫn người dùng):** cần `gh auth login` (device flow) hoặc fine-grained PAT quyền Contents/Workflows (và Administration nếu tạo repo bằng token) trước khi push/probe thật.
+
+### Phase 1 — Lõi app (chưa AI)
+- [ ] Flutter app: danh sách project, tạo/mở project gắn GitHub repo.
+- [ ] Editor Lua (CodeMirror 6), lưu file → commit/push; xử lý conflict bằng diff.
+- [ ] Bấm Run → màn hình game LÖVE native, Back trả về Flutter; hiện log/lỗi.
+- [ ] Presence file-level + soft lock giữa 2 tài khoản.
+- [ ] Tool layer cơ bản (`list/read/write/run/log`).
+
+### Phase 2 — Trợ lý AI đơn
+- [ ] Chat AI (1 model mạnh) qua provider đã chốt (OpenRouter/BYOK), streaming.
+- [ ] Function calling vào tool layer: đọc/ghi/sửa file, chạy game, đọc log lỗi, tự sửa.
+- [ ] Bắt buộc bằng chứng khi báo hoàn thành (tool output/log), trạng thái do hệ thống chấm.
+- [ ] Bảng quota token/ngày theo model; cảnh báo khi gần hết.
+- [ ] `verify_task`: lint Lua + unit test (local hoặc GitHub Actions).
+
+### Phase 3 — Teamwork
+- [ ] Mời collaborator GitHub cho repo; trạng thái online/đang sửa file nào.
+- [ ] Soft lock file đang được người khác sửa; xử lý conflict khi lưu.
+- [ ] Lịch sử revision/rollback (commit + diff); ghi chú task thay cho chat.
+- [ ] (Tùy chọn sau) chat chữ dạng file JSONL hoặc GitHub Issues.
+
+### Phase 4 — Multi-agent
+- [ ] Vai trò: 1 Quản lý (model mạnh) + nhóm (1 kĩ sư trưởng + 2–3 worker model nhỏ) + 1–2 Reviewer độc lập.
+- [ ] Task Contract + Project Brief dùng chung; nhóm sở hữu khu vực file cố định.
+- [ ] Giao tiếp bằng tin nhắn cấu trúc (`QUESTION`, `RESULT`, `HANDOFF`, `BLOCKER`), giới hạn lượt.
+- [ ] Pipeline chống "làm qua loa": reviewer khác model, test ẩn/khóa không cho worker sửa, tối đa 2 vòng sửa rồi escalate, trust score, khuyến khích báo PARTIAL/BLOCKED.
+- [ ] Quota scheduler: hạn mức token/ngày từng model, chừa ~20% cho Quản lý + Reviewer.
+- [ ] Task board + log cho người dùng duyệt cuối.
+
+### Phase 5 — Mở rộng (tùy chọn)
+- [ ] Thêm API/module Lua cho Pluse Engine, import asset, export `.love`/APK.
+- [ ] Preview game trong editor bằng PlatformView.
+- [ ] Đồng bộ realtime/CRDT nếu thật sự cần.
+- [ ] Chat, thông báo đẩy, nhiều nhóm agent hơn.
+
+## 5. Cơ chế chống agent làm qua loa
+
+```
+PENDING → WORKING → SELF_CHECK → REVIEW ──PASS──► VERIFIED → DONE
+                        ▲           │
+                        └─ REWORK ◄─┘ (tối đa 2 vòng) → ESCALATE
+```
+
+- Task nhỏ, tiêu chí nghiệm thu kiểm chứng được (Definition of Done).
+- "Done" do hệ thống chấm dựa trên bằng chứng (log, test, exit code), không tin lời agent.
+- Reviewer độc lập đọc diff, đối chiếu từng tiêu chí; bắt TODO/stub/hardcode/happy-path.
+- Worker không được ghi vào thư mục test; test ẩn do reviewer/tester chạy.
+- Báo `PARTIAL`/`BLOCKED` trung thực được ưu tiên hơn "done khống"; tái phạm giảm trust score.
+- Người dùng duyệt cuối trên task board; mọi patch có thể rollback.
+
+## 6. Định dạng dữ liệu trên GitHub
+
+- `presence/<github-login>.json`: `{ "file": "src/main.lua", "editing": true, "ts": 1798... }`; quá 30–40s không cập nhật → offline.
+- `.pluse/project.json`: Project Brief (tên, mục tiêu, quy ước code, cấu trúc thư mục, model/quota).
+- Commit message: `[<login>] <mô tả>` hoặc `[agent:<role>] <mô tả>`.
+- Ghi file luôn kèm `sha` bản đã đọc; lệch SHA → hiện diff, người dùng chọn tải lại/ghi đè.
+
+## 7. Rủi ro và môi trường
+
+- **Môi trường hiện tại (27/12/2026):** có `lua`, `luajit`, `node`, `python3`, `git`, `gh`; **chưa có** `flutter`, `dart`, `java`, Android SDK, `love`. Cần cài toolchain local hoặc build qua GitHub Actions (khuyến nghị CI cho APK/IPA).
+- **iOS:** cần macOS/CI để build IPA; eSign vẫn cần chứng chỉ p12 + provisioning; chứng chỉ dùng chung có thể bị thu hồi.
+- **iOS không có LuaJIT JIT** → LÖVE chạy interpreter, ổn cho game 2D.
+- **GitHub không realtime:** presence/chat trễ 10–30s, tốn pin do polling; dùng ETag để tiết kiệm rate limit.
+- **AI provider:** GitHub Models đã retired 30/07/2026; dùng aggregator/BYOK (OpenRouter, Gemini, OpenCode Zen…). Free tier có rate limit/đổi model; luôn có ít nhất 2 provider dự phòng và không phụ thuộc 1 tài khoản.
+- **GitHub Actions:** repo private giới hạn phút/tháng; test Lua nhẹ, chạy LÖVE render trong Actions phức tạp (để sau).
+- **Token:** dùng fine-grained PAT quyền tối thiểu (repo) hoặc OAuth; lưu secure storage, không hardcode. Key AI (OpenRouter/…) cũng lưu secure storage.
+
+## 8. Việc tiếp theo
+
+1. Chốt cách build (toolchain local hay GitHub Actions CI).
+2. Bắt đầu Phase 0: chốt AI provider thay thế (đề xuất OpenRouter) + GitHub API + LÖVE nhúng.
+3. Sau khi chốt kết quả Phase 0, bắt tay vào Phase 1.

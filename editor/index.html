@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pluse Studio · Tokyo Night</title>
+  <style>
+    :root {
+      --bg-void: #06070b;
+      --bg-dark: #0a0c12;
+      --bg: #0f1119;
+      --surface: #141722;
+      --elevated: #1b1f2e;
+      --selection: #233054;
+      --border: #23283c;
+      --border-strong: #343c58;
+      --fg: #e6eaff;
+      --fg-muted: #b0bad8;
+      --comment: #667197;
+      --blue: #82aaff;
+      --cyan: #89ddff;
+      --purple: #c792ea;
+      --green: #a9dc76;
+      --teal: #73daca;
+      --yellow: #ffd166;
+      --orange: #ff9e64;
+      --red: #ff757f;
+      --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --code-fs: 11.5px;
+      --code-lh: 18px;
+      --code-lh-num: 18;
+      --code-pad-top: 8px;
+      --code-pad-left: 12px;
+      --code-pad-right: 16px;
+      --code-pad-bottom: 36px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--bg-void);
+      color: var(--fg);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 430px;
+      height: 100%;
+      height: 100dvh;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .app-shell.run-fullscreen .topbar,
+    .app-shell.run-fullscreen .bottom-nav { display: none; }
+    .app-shell.typing-mode .bottom-nav { display: none; }
+
+    /* Compact Pro Top Bar (40px) */
+    .topbar {
+      height: 40px;
+      min-height: 40px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .brand-icon {
+      width: 22px; height: 22px; border-radius: 6px;
+      background: rgba(130,170,255,0.14);
+      border: 1px solid rgba(130,170,255,0.45);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--blue); flex-shrink: 0;
+    }
+    .brand-title { font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; color: var(--fg); white-space: nowrap; }
+    .brand-sep { color: var(--border-strong); font-size: 12px; }
+    .brand-branch { font-size: 11px; color: var(--comment); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .topbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .status-dot-wrap { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--comment); padding: 0 2px; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--comment); }
+    .status-dot.saved { background: var(--green); }
+    .status-dot.dirty { background: var(--yellow); }
+
+    .btn-run {
+      display: inline-flex; align-items: center; gap: 3px;
+      height: 24px; padding: 0 9px; border-radius: 6px;
+      border: 1px solid rgba(169,220,118,0.45);
+      background: rgba(169,220,118,0.16);
+      color: var(--green); font-weight: 700; font-size: 11px; cursor: pointer;
+    }
+    .btn-run:active { background: rgba(169,220,118,0.28); }
+
+    /* Views */
+    .views { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+    .view { display: none; position: absolute; inset: 0; flex-direction: column; overflow: hidden; min-height: 0; }
+    .view.active { display: flex; }
+
+    .scroll-area {
+      flex: 1; overflow-y: auto; padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .scroll-area::-webkit-scrollbar { width: 3px; }
+    .scroll-area::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+
+    /* Shared micro components */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px 11px;
+    }
+    .section-label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--comment); }
+
+    .badge {
+      display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 4px;
+      font-size: 9.5px; font-weight: 700; font-family: var(--font-mono); white-space: nowrap;
+    }
+    .badge-blue { background: rgba(130,170,255,0.14); color: var(--blue); border: 1px solid rgba(130,170,255,0.32); }
+    .badge-green { background: rgba(169,220,118,0.14); color: var(--green); border: 1px solid rgba(169,220,118,0.32); }
+    .badge-yellow { background: rgba(255,209,102,0.14); color: var(--yellow); border: 1px solid rgba(255,209,102,0.32); }
+    .badge-red { background: rgba(255,117,127,0.14); color: var(--red); border: 1px solid rgba(255,117,127,0.32); }
+    .badge-purple { background: rgba(199,146,234,0.14); color: var(--purple); border: 1px solid rgba(199,146,234,0.32); }
+    .badge-muted { background: var(--bg-dark); color: var(--comment); border: 1px solid var(--border); }
+
+    .icon-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+      height: 22px; padding: 0 7px; border-radius: 5px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--fg-muted); font-size: 10.5px; font-weight: 600; cursor: pointer;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--elevated); color: var(--fg); }
+    .icon-btn:disabled { opacity: 0.35; pointer-events: none; }
+    .icon-btn.accent { color: var(--blue); border-color: rgba(130,170,255,0.35); background: rgba(130,170,255,0.1); }
+    .icon-btn.danger { color: var(--red); border-color: rgba(255,117,127,0.35); background: rgba(255,117,127,0.08); }
+    .icon-btn.ok { color: var(--green); border-color: rgba(169,220,118,0.35); background: rgba(169,220,118,0.1); }
+
+    /* Files View */
+    .files-toolbar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 10px; background: var(--bg-dark); border-bottom: 1px solid var(--border);
+    }
+    .mini-input {
+      flex: 1; height: 26px; padding: 0 8px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--fg); font-size: 11.5px; font-family: var(--font-mono); outline: none;
+    }
+    .mini-input:focus { border-color: var(--blue); }
+
+    .new-file-bar {
+      display: none; padding: 8px 10px; gap: 6px;
+      background: var(--surface); border-bottom: 1px solid var(--border); align-items: center;
+    }
+    .new-file-bar.open { display: flex; }
+
+    .file-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 9px; border-radius: 8px;
+      background: var(--surface); border: 1px solid var(--border); cursor: pointer;
+    }
+    .file-row:hover { border-color: var(--border-strong); background: var(--elevated); }
+    .file-row.selected { background: rgba(35,48,84,0.65); border-color: var(--blue); }
+
+    .file-ext {
+      width: 26px; height: 20px; border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: 8.5px; font-weight: 800; flex-shrink: 0;
+    }
+    .file-meta { flex: 1; min-width: 0; }
+    .file-name { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-sub { font-family: var(--font-mono); font-size: 9.5px; color: var(--comment); margin-top: 1px; }
+
+    /* Code Editor View — Multi-tab strip + Find bar + Pixel-locked gutter */
+    .editor-tabs {
+      height: 30px; min-height: 30px;
+      background: var(--bg-dark); border-bottom: 1px solid var(--border);
+      display: flex; align-items: stretch; justify-content: space-between;
+    }
+
+    .tabs-scroll {
+      flex: 1; display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none;
+    }
+    .tabs-scroll::-webkit-scrollbar { display: none; }
+
+    .file-tab {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
+      color: var(--comment); padding: 0 9px;
+      background: transparent; border-right: 1px solid var(--border);
+      border-top: 2px solid transparent; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .file-tab.active {
+      color: var(--fg); background: var(--bg); border-top-color: var(--blue);
+    }
+
+    .tab-close {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 14px; height: 14px; border-radius: 3px; color: var(--comment); font-size: 12px; line-height: 1;
+    }
+    .tab-close:hover { background: var(--elevated); color: var(--fg); }
+
+    .dirty-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--yellow); flex-shrink: 0; }
+
+    .tab-actions {
+      display: flex; align-items: center; gap: 2px; padding: 0 5px;
+      border-left: 1px solid var(--border); background: var(--bg-dark); flex-shrink: 0;
+    }
+    .tab-actions .icon-btn { min-width: 26px; height: 24px; padding: 0 5px; }
+    .tab-actions .icon-btn.save-btn { padding: 0 8px; font-size: 10.5px; }
+
+    /* Compact Find & Replace bar */
+    .find-bar {
+      display: none; flex-direction: column; gap: 5px;
+      padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .find-bar.open { display: flex; }
+    .find-row { display: flex; align-items: center; gap: 4px; }
+    .find-count { font-family: var(--font-mono); font-size: 10px; color: var(--comment); min-width: 34px; text-align: center; }
+    .case-btn { min-width: 24px; height: 24px; font-family: var(--font-mono); font-size: 10px; font-weight: 700; }
+    .case-btn.active { color: var(--blue); border-color: rgba(130,170,255,0.45); background: rgba(130,170,255,0.14); }
+
+    /* Go-to-line bar */
+    .goto-bar {
+      display: none; align-items: center; gap: 6px;
+      padding: 5px 8px; background: var(--surface); border-top: 1px solid var(--border);
+    }
+    .goto-bar.open { display: flex; }
+
+    /* Editor Canvas — single scroller + sticky gutter (zero scroll-sync drift) */
+    .editor-surface {
+      flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden;
+      background: var(--bg); --gutter-w: 36px;
+    }
+
+    .code-scroll {
+      flex: 1; min-width: 0; position: relative; overflow: auto;
+      background: var(--bg); -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain; touch-action: pan-x pan-y;
+      scrollbar-width: none;
+    }
+    .code-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
+    .code-scroll.wrap-on { overflow-x: hidden; }
+
+    .editor-grid { display: flex; align-items: stretch; min-width: 100%; }
+
+    .gutter {
+      position: sticky; left: 0; z-index: 3;
+      flex: 0 0 auto; width: 36px;
+      background: var(--bg-dark); border-right: 1px solid var(--border);
+      padding: var(--code-pad-top) 0 var(--code-pad-bottom) 0; margin: 0;
+      text-align: right; color: var(--comment);
+      font-family: var(--font-mono); font-size: var(--code-fs); line-height: var(--code-lh);
+      user-select: none; -webkit-user-select: none; font-variant-numeric: tabular-nums;
+    }
+    .editor-surface.hscroll-active .gutter { box-shadow: 6px 0 12px -8px rgba(0,0,0,0.9); }
+    .gn {
+      height: var(--code-lh); line-height: var(--code-lh);
+      padding-right: 7px; font-size: 0.86em; opacity: 0.72;
+      white-space: nowrap; overflow: hidden; cursor: pointer;
+    }
+    .gn.active {
+      color: var(--fg); font-weight: 700; opacity: 1;
+      background: rgba(130,170,255,0.10);
+      box-shadow: inset -2px 0 0 rgba(130,170,255,0.75);
+    }
+    .gn.error {
+      color: var(--red); font-weight: 700; opacity: 1;
+      background: rgba(255,117,127,0.16);
+      box-shadow: inset -2px 0 0 var(--red);
+    }
+
+    .code-area { position: relative; flex: 0 0 auto; min-width: 120px; }
+
+    .code-highlight, .code-input {
+      margin: 0;
+      padding: var(--code-pad-top) var(--code-pad-right) var(--code-pad-bottom) var(--code-pad-left);
+      font-family: var(--font-mono); font-size: var(--code-fs); line-height: var(--code-lh);
+      letter-spacing: 0; tab-size: 2; white-space: pre; border: none; outline: none;
+      font-variant-ligatures: none; word-break: normal; overflow-wrap: normal;
+      -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+    }
+    .code-highlight {
+      position: relative; z-index: 1; width: 100%; min-height: 100%;
+      color: var(--fg); pointer-events: none; display: block;
+    }
+    .cl {
+      min-height: var(--code-lh); line-height: var(--code-lh);
+      width: 100%; padding: 0; margin: 0; border: 0; background: transparent;
+      white-space: inherit; word-break: inherit; overflow-wrap: inherit;
+    }
+    .cl.active {
+      background: rgba(130,170,255,0.085);
+      box-shadow: inset 2px 0 0 rgba(130,170,255,0.7);
+    }
+    .cl.error {
+      background: rgba(255,117,127,0.12);
+      box-shadow: inset 2px 0 0 var(--red);
+    }
+    .code-scroll.wrap-on .code-highlight,
+    .code-scroll.wrap-on .code-input,
+    .code-scroll.wrap-on .cl {
+      white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+    }
+    .code-input {
+      position: absolute; inset: 0; z-index: 2;
+      width: 100%; height: 100%;
+      background: transparent; color: transparent; caret-color: var(--cyan);
+      resize: none; overflow: hidden; border-radius: 0;
+      -webkit-appearance: none; appearance: none;
+      -webkit-text-fill-color: transparent;
+    }
+    .code-input::selection {
+      background: rgba(130,170,255,0.34);
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Custom slim horizontal scrollbar (never overlaps code or bottom bars) */
+    .hscroll {
+      display: none; height: 14px; min-height: 14px; padding: 0 4px;
+      align-items: center; background: var(--bg-dark);
+      border-top: 1px solid var(--border);
+      touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none;
+    }
+    .hscroll.open { display: flex; }
+    .hscroll-thumb {
+      height: 4px; width: 28px; border-radius: 999px;
+      background: var(--border-strong); will-change: transform;
+    }
+    .hscroll.dragging .hscroll-thumb { background: var(--blue); }
+
+    .tok-kw { color: var(--purple); font-weight: 600; }
+    .tok-fn { color: var(--blue); }
+    .tok-str { color: var(--green); }
+    .tok-num { color: var(--orange); }
+    .tok-com { color: var(--comment); font-style: italic; }
+    .tok-api { color: var(--cyan); }
+    .tok-bool { color: var(--orange); }
+    .tok-key { color: var(--cyan); }
+    .tok-md-h { color: var(--blue); font-weight: 700; }
+    .tok-match { background: rgba(255,209,102,0.22); border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(255,209,102,0.55); }
+
+    /* Autocomplete Popup (positioned next to the active line; drag-scrollable) */
+    .ac-popup {
+      display: none; position: absolute; left: 40px; right: 8px; top: auto; bottom: 8px;
+      max-height: 180px; overflow-y: auto; z-index: 30; overscroll-behavior: contain;
+      background: var(--elevated); border: 1px solid var(--border-strong);
+      border-radius: 8px; box-shadow: 0 10px 26px rgba(0,0,0,0.62); padding: 3px;
+      touch-action: none; cursor: grab;
+      scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
+    }
+    .ac-popup.dragging { cursor: grabbing; }
+    .ac-popup::-webkit-scrollbar { width: 5px; }
+    .ac-popup::-webkit-scrollbar-track { background: transparent; }
+    .ac-popup::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 5px; }
+    .ac-popup.open { display: block; }
+    .ac-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 8px; border-radius: 5px; cursor: pointer;
+      font-family: var(--font-mono); font-size: 11px; color: var(--fg);
+    }
+    .ac-item.selected, .ac-item:hover { background: var(--selection); color: #fff; }
+    .ac-kind { font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 3px; text-transform: uppercase; }
+    .ac-kind.kw { color: var(--purple); background: rgba(199,146,234,0.16); }
+    .ac-kind.api { color: var(--cyan); background: rgba(137,221,255,0.14); }
+    .ac-kind.fn { color: var(--blue); background: rgba(130,170,255,0.16); }
+    .ac-kind.var { color: var(--teal); background: rgba(115,218,202,0.14); }
+
+    /* Ultra-slim editor status bar (22px) */
+    .editor-status {
+      height: 22px; min-height: 22px;
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 0 6px 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-family: var(--font-mono); font-size: 9.5px; color: var(--comment);
+    }
+    .editor-status-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+    .editor-status-msg.ok { color: var(--green); }
+    .editor-status-msg.err { color: var(--red); cursor: pointer; text-decoration: underline dotted; }
+    .status-controls { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+    .status-pill {
+      background: transparent; border: 1px solid transparent; border-radius: 3px;
+      color: var(--fg-muted); font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;
+      padding: 1px 4px; cursor: pointer; line-height: 1.2;
+    }
+    .status-pill:hover, .status-pill.active { background: var(--elevated); border-color: var(--border-strong); color: var(--blue); }
+
+    /* Quick Lua Action Bar — fixed actions + scrollable token strip */
+    .quick-bar {
+      height: 38px; min-height: 38px;
+      background: var(--bg-dark); border-top: 1px solid var(--border);
+      display: flex; align-items: center; gap: 5px; padding: 0 4px 0 6px;
+      overflow: hidden;
+    }
+    .quick-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+    .quick-tokens-wrap { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+    .quick-tokens-wrap::before,
+    .quick-tokens-wrap::after {
+      content: ""; position: absolute; top: 0; bottom: 0; width: 20px; pointer-events: none;
+      opacity: 0; transition: opacity 0.15s ease; z-index: 2;
+    }
+    .quick-tokens-wrap::before { left: 0; background: linear-gradient(90deg, var(--bg-dark), transparent); }
+    .quick-tokens-wrap::after { right: 0; background: linear-gradient(270deg, var(--bg-dark), transparent); }
+    .quick-tokens-wrap.can-left::before,
+    .quick-tokens-wrap.can-right::after { opacity: 1; }
+    .quick-tokens {
+      display: flex; align-items: center; gap: 4px;
+      overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+      padding: 5px 16px 5px 3px; touch-action: pan-x; -webkit-overflow-scrolling: touch;
+    }
+    .quick-tokens::-webkit-scrollbar { display: none; }
+    .qsep { width: 1px; height: 18px; background: var(--border-strong); flex-shrink: 0; margin: 0 1px; }
+
+    .qchip {
+      flex-shrink: 0; height: 26px; padding: 0 8px; border-radius: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--cyan); font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    }
+    .qchip.act { color: var(--fg-muted); background: var(--elevated); padding: 0 6px; min-width: 27px; }
+    .qchip.kb-hide { color: var(--yellow); border-color: rgba(255,209,102,0.3); min-width: 26px; }
+    .qchip:active { background: var(--selection); border-color: var(--blue); }
+    .qchip:focus-visible { outline: 1px solid var(--blue); outline-offset: 1px; }
+
+    /* Run Stage */
+    .run-toolbar {
+      height: 34px; min-height: 34px;
+      background: var(--bg-dark); border-bottom: 1px solid var(--border);
+      padding: 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .run-telemetry { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--fg-muted); }
+    .run-state { display: inline-flex; align-items: center; gap: 4px; color: var(--green); font-weight: 700; }
+    .run-state.paused { color: var(--yellow); }
+    .run-state-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .run-controls { display: flex; align-items: center; gap: 3px; }
+
+    .seg-toggle { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 1px; }
+    .seg-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 20px; border: none; border-radius: 4px;
+      background: transparent; color: var(--comment); cursor: pointer;
+    }
+    .seg-btn.active { background: var(--selection); color: var(--blue); }
+
+    .run-stage { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-void); }
+    .runner-frame { flex: 1; position: relative; width: 100%; overflow: hidden; background: var(--bg-dark); }
+    .runner-frame.fullscreen {
+      position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 430px; height: 100%; z-index: 80;
+    }
+    .runner-frame::after {
+      content: ""; position: absolute; inset: 8px; pointer-events: none; border-radius: 4px;
+      background:
+        linear-gradient(var(--border-strong), var(--border-strong)) top left / 10px 1px no-repeat,
+        linear-gradient(var(--border-strong), var(--border-strong)) top left / 1px 10px no-repeat,
+        linear-gradient(var(--border-strong), var(--border-strong)) top right / 10px 1px no-repeat,
+        linear-gradient(var(--border-strong), var(--border-strong)) top right / 1px 10px no-repeat,
+        linear-gradient(var(--border-strong), var(--border-strong)) bottom left / 10px 1px no-repeat,
+        linear-gradient(var(--border-strong), var(--border-strong)) bottom left / 1px 10px no-repeat,
+        linear-gradient(var(--border-strong), var(--border-strong)) bottom right / 10px 1px no-repeat,
+        linear-gradient(var(--border-strong), var(--border-strong)) bottom right / 1px 10px no-repeat;
+      opacity: 0.65;
+    }
+    .runner-frame.fullscreen::after { display: none; }
+
+    #pluse-canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; cursor: crosshair; }
+
+    .fs-hud {
+      display: none; position: absolute; top: 10px; right: 10px; align-items: center; gap: 4px;
+      padding: 3px 4px 3px 9px; border-radius: 999px;
+      background: rgba(10,12,18,0.82); border: 1px solid var(--border-strong);
+      backdrop-filter: blur(10px); z-index: 5;
+    }
+    .runner-frame.fullscreen .fs-hud { display: inline-flex; }
+    .fs-fps { font-family: var(--font-mono); font-size: 10px; color: var(--green); font-weight: 700; margin-right: 3px; }
+    .fs-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 24px; padding: 0 8px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--elevated);
+      color: var(--fg); font-size: 10.5px; font-weight: 600; cursor: pointer;
+    }
+    .fs-btn.exit { border-color: rgba(130,170,255,0.5); color: var(--blue); }
+
+    /* Console Drawer */
+    .console-drawer {
+      height: 118px; min-height: 28px;
+      background: var(--bg-dark); border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; transition: height 0.16s ease;
+    }
+    .console-drawer.collapsed { height: 28px; }
+    .console-header {
+      height: 28px; min-height: 28px; padding: 0 6px 0 8px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); background: var(--surface);
+      cursor: pointer; user-select: none;
+    }
+    .console-title { display: flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--fg-muted); }
+    .console-filters { display: flex; align-items: center; gap: 2px; }
+    .flt-btn {
+      height: 19px; padding: 0 6px; border-radius: 4px; border: 1px solid transparent;
+      background: transparent; color: var(--comment); font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; cursor: pointer;
+    }
+    .flt-btn.active { background: var(--selection); color: var(--blue); border-color: rgba(130,170,255,0.35); }
+    .console-body {
+      flex: 1; overflow-y: auto; padding: 5px 8px;
+      font-family: var(--font-mono); font-size: 10.5px; line-height: 1.48;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .console-body::-webkit-scrollbar { width: 3px; }
+    .console-body::-webkit-scrollbar-thumb { background: var(--border-strong); }
+    .log-line { display: flex; gap: 6px; align-items: baseline; }
+    .log-ts { color: var(--comment); font-size: 9.5px; flex-shrink: 0; }
+    .log-ok { color: var(--green); }
+    .log-info { color: var(--fg-muted); }
+    .log-warn { color: var(--yellow); }
+
+    /* AI View */
+    .quota-track { height: 4px; border-radius: 999px; background: var(--bg-dark); overflow: hidden; margin-top: 7px; }
+    .quota-fill { width: 0%; height: 100%; background: linear-gradient(90deg, var(--blue), var(--purple)); }
+    .select-dark {
+      width: 100%; height: 30px; margin-top: 8px; padding: 0 8px; border-radius: 6px;
+      background: var(--bg-dark); border: 1px solid var(--border); color: var(--fg);
+      font-family: var(--font-mono); font-size: 11px; outline: none;
+    }
+    .ai-composer { display: flex; gap: 6px; padding: 8px 10px; background: var(--surface); border-top: 1px solid var(--border); }
+    .ai-input {
+      flex: 1; height: 32px; border-radius: 7px; border: 1px solid var(--border-strong);
+      background: var(--bg-dark); color: var(--comment); padding: 0 10px; font-size: 12px; outline: none;
+    }
+
+    /* Sync rows */
+    .kv-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); gap: 8px; }
+    .kv-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .kv-row:first-child { padding-top: 0; }
+    .kv-key { font-size: 12px; color: var(--fg); font-weight: 600; }
+    .kv-desc { font-size: 10.5px; color: var(--comment); margin-top: 1px; }
+    .check-row { display: flex; align-items: flex-start; gap: 7px; font-size: 11.5px; color: var(--fg-muted); padding: 4px 0; }
+
+    /* Ultra-Compact Bottom Navigation (46px) */
+    .bottom-nav {
+      height: calc(46px + env(safe-area-inset-bottom, 0px));
+      min-height: calc(46px + env(safe-area-inset-bottom, 0px));
+      background: var(--bg-dark); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 0 4px env(safe-area-inset-bottom, 0px); z-index: 10;
+    }
+    .nav-btn {
+      position: relative; background: none; border: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; color: var(--comment); font-size: 9.5px; font-weight: 600; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--blue); }
+    .nav-btn.active::before {
+      content: ""; position: absolute; top: 0; left: 28%; right: 28%;
+      height: 2px; border-radius: 0 0 2px 2px; background: var(--blue);
+    }
+    .nav-btn svg { width: 17px; height: 17px; stroke-width: 1.9; }
+
+    .toast {
+      position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%) translateY(8px);
+      background: var(--elevated); border: 1px solid var(--border-strong); color: var(--fg);
+      padding: 6px 12px; border-radius: 999px; font-size: 11px; font-weight: 500;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.65); opacity: 0; pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease; white-space: nowrap; z-index: 120;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* In-page confirm modal (never uses window.confirm) */
+    .modal-backdrop {
+      display: none; position: absolute; inset: 0;
+      background: rgba(6,7,11,0.72); backdrop-filter: blur(4px);
+      align-items: center; justify-content: center; padding: 18px; z-index: 150;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 300px; background: var(--surface);
+      border: 1px solid var(--border-strong); border-radius: 11px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Top Header (40px) -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </div>
+        <span class="brand-title">Pluse</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-branch" id="header-sub">pluse-starter</span>
+      </div>
+      <div class="topbar-actions">
+        <span class="status-dot-wrap" id="save-state-wrap" title="Local storage state">
+          <span class="status-dot saved" id="save-state-dot"></span>
+          <span id="save-state-label">saved</span>
+        </span>
+        <button class="btn-run" id="top-run-btn" type="button">
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          Run
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="views">
+      <!-- 1. Files View -->
+      <section class="view" id="view-files">
+        <div class="files-toolbar">
+          <input class="mini-input" id="file-filter" type="search" placeholder="Filter files..." />
+          <button class="icon-btn accent" id="btn-toggle-new" type="button">+ New</button>
+        </div>
+        <div class="new-file-bar" id="new-file-bar">
+          <input class="mini-input" id="new-file-name" type="text" placeholder="src/player.lua" />
+          <button class="icon-btn ok" id="btn-create-file" type="button">Create</button>
+          <button class="icon-btn" id="btn-cancel-new" type="button">Cancel</button>
+        </div>
+        <div class="scroll-area" style="gap:5px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:0 2px 3px;">
+            <span class="section-label">pluse-starter · main</span>
+            <span class="badge badge-muted" id="file-count-badge">5 files</span>
+          </div>
+          <div id="file-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+      </section>
+
+      <!-- 2. Code Editor View -->
+      <section class="view active" id="view-code">
+        <div class="editor-tabs">
+          <div class="tabs-scroll" id="tabs-scroll"></div>
+          <div class="tab-actions">
+            <button class="icon-btn" id="btn-undo" type="button" title="Undo (Ctrl+Z)" disabled>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+            </button>
+            <button class="icon-btn" id="btn-redo" type="button" title="Redo (Ctrl+Y)" disabled>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+            </button>
+            <button class="icon-btn" id="btn-find-toggle" type="button" title="Find & Replace (Ctrl+F)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </button>
+            <button class="icon-btn ok" id="btn-check-lua" type="button" title="Check Lua / JSON">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+            <button class="icon-btn accent save-btn" id="btn-save" type="button" title="Save local (Ctrl+S)">Save</button>
+          </div>
+        </div>
+
+        <div class="find-bar" id="find-bar">
+          <div class="find-row">
+            <input class="mini-input" id="find-input" type="text" placeholder="Find..." />
+            <button class="icon-btn case-btn" id="btn-find-case" type="button" title="Match case">Aa</button>
+            <span class="find-count" id="find-count">0/0</span>
+            <button class="icon-btn" id="btn-find-prev" type="button" title="Previous">↑</button>
+            <button class="icon-btn" id="btn-find-next" type="button" title="Next">↓</button>
+            <button class="icon-btn" id="btn-find-close" type="button" title="Close">×</button>
+          </div>
+          <div class="find-row">
+            <input class="mini-input" id="replace-input" type="text" placeholder="Replace with..." />
+            <button class="icon-btn" id="btn-replace-one" type="button">One</button>
+            <button class="icon-btn accent" id="btn-replace-all" type="button">All</button>
+          </div>
+        </div>
+
+        <div class="editor-surface" id="editor-surface">
+          <div class="code-scroll" id="code-scroll">
+            <div class="editor-grid" id="editor-grid">
+              <div class="gutter" id="gutter" aria-hidden="true"><div class="gn active">1</div></div>
+              <div class="code-area" id="code-area">
+                <div class="code-highlight" id="code-highlight" aria-hidden="true"></div>
+                <textarea class="code-input" id="code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off"></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="ac-popup" id="ac-popup" role="listbox" aria-label="Code suggestions"></div>
+        </div>
+        <div class="hscroll" id="hscroll" aria-hidden="true">
+          <div class="hscroll-thumb" id="hscroll-thumb"></div>
+        </div>
+
+        <div class="goto-bar" id="goto-bar">
+          <span style="font-family:var(--font-mono);font-size:10px;color:var(--comment);">Go to line:</span>
+          <input class="mini-input" id="goto-input" type="number" min="1" placeholder="1" style="max-width:90px;height:24px;" />
+          <button class="icon-btn accent" id="btn-goto-ok" type="button">Jump</button>
+          <button class="icon-btn" id="btn-goto-close" type="button">×</button>
+        </div>
+
+        <div class="editor-status">
+          <span class="editor-status-msg" id="editor-status-msg">Lua 5.1 / LuaJIT</span>
+          <div class="status-controls">
+            <button class="status-pill" id="btn-font-dec" type="button" title="Smaller font">A-</button>
+            <button class="status-pill" id="btn-font-inc" type="button" title="Larger font">A+</button>
+            <button class="status-pill" id="btn-wrap-toggle" type="button" title="Toggle word wrap">Wrap</button>
+            <button class="status-pill" id="cursor-pos" type="button" title="Go to line (Ctrl+G)">Ln 1, Col 1</button>
+          </div>
+        </div>
+
+        <div class="quick-bar" aria-label="Lua quick insert and actions">
+          <div class="quick-actions" role="toolbar" aria-label="Line actions">
+            <button class="qchip kb-hide" id="btn-kb-hide" type="button" title="Ẩn bàn phím" aria-label="Hide keyboard">⌄</button>
+            <button class="qchip act" id="btn-indent" type="button" title="Thụt vào (Tab)" aria-label="Indent">⇥</button>
+            <button class="qchip act" id="btn-outdent" type="button" title="Lùi ra (Shift+Tab)" aria-label="Outdent">⇤</button>
+            <button class="qchip act" id="btn-comment" type="button" title="Bật/tắt chú thích (Ctrl+/)" aria-label="Toggle comment">--</button>
+            <button class="qchip act" id="btn-dup-line" type="button" title="Nhân dòng (Ctrl+D)" aria-label="Duplicate line">⧉</button>
+            <button class="qchip act" id="btn-del-line" type="button" title="Xóa dòng" aria-label="Delete line">⌫</button>
+            <button class="qchip act" id="btn-copy-code" type="button" title="Copy toàn bộ file" aria-label="Copy code">copy</button>
+          </div>
+          <span class="qsep"></span>
+          <div class="quick-tokens-wrap" id="quick-tokens-wrap">
+            <div class="quick-tokens" id="quick-tokens" aria-label="Chèn nhanh Lua">
+              <button class="qchip" data-tok="local " type="button">local</button>
+              <button class="qchip" data-tok="function " type="button">fn</button>
+              <button class="qchip" data-tok="end" type="button">end</button>
+              <button class="qchip" data-tok="if  then" type="button">if</button>
+              <button class="qchip" data-tok="return " type="button">ret</button>
+              <button class="qchip" data-tok="love." type="button">love.</button>
+              <button class="qchip" data-tok="()" type="button">()</button>
+              <button class="qchip" data-tok="{}" type="button">{}</button>
+              <button class="qchip" data-tok="[]" type="button">[]</button>
+              <button class="qchip" data-tok='""' type="button">""</button>
+              <button class="qchip" data-tok=".." type="button">..</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Run Stage -->
+      <section class="view" id="view-run">
+        <div class="run-toolbar">
+          <div class="run-telemetry">
+            <span class="run-state" id="run-state">
+              <span class="run-state-dot"></span>
+              <span id="run-state-label">LIVE</span>
+            </span>
+            <span style="color:var(--border-strong);">|</span>
+            <span id="fps-readout">60 fps</span>
+            <span style="color:var(--border-strong);">|</span>
+            <span id="tap-readout" style="color:var(--cyan);">0 rings</span>
+          </div>
+          <div class="run-controls">
+            <button class="icon-btn" id="btn-reload-sim" type="button" title="Reload from main.lua">↻</button>
+            <button class="icon-btn" id="btn-pause-sim" type="button" title="Pause / Resume">
+              <svg id="icon-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+            <button class="icon-btn" id="btn-reset-sim" type="button" title="Reset rings">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            </button>
+            <div class="seg-toggle" role="group" aria-label="Run display mode">
+              <button class="seg-btn active" id="mode-windowed" type="button" title="Không full">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+              </button>
+              <button class="seg-btn" id="mode-fullscreen" type="button" title="Full màn hình">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="run-stage">
+          <div class="runner-frame" id="runner-frame">
+            <canvas id="pluse-canvas"></canvas>
+            <div class="fs-hud">
+              <span class="fs-fps" id="fs-fps">60 fps</span>
+              <button class="fs-btn" id="fs-reset" type="button">Reset</button>
+              <button class="fs-btn exit" id="fs-exit" type="button">Thu gọn</button>
+            </div>
+          </div>
+
+          <div class="console-drawer" id="console-drawer">
+            <div class="console-header" id="console-header">
+              <span class="console-title">
+                <svg id="console-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+                CONSOLE
+                <span class="badge badge-muted" id="log-count">0</span>
+              </span>
+              <div class="console-filters">
+                <button class="flt-btn active" data-flt="all" type="button">all</button>
+                <button class="flt-btn" data-flt="ok" type="button">ok</button>
+                <button class="flt-btn" data-flt="warn" type="button">warn</button>
+                <button class="icon-btn" id="btn-clear-log" type="button" style="height:19px;font-size:9.5px;padding:0 5px;">clear</button>
+              </div>
+            </div>
+            <div class="console-body" id="console-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. AI View (updated: OpenRouter / BYOK; GitHub Models retired 30/07/2026) -->
+      <section class="view" id="view-ai">
+        <div class="scroll-area">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:12px;font-weight:700;">AI Provider (OpenAI-compatible)</span>
+              <span class="badge badge-purple">Phase 2</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--comment);margin-top:3px;line-height:1.4;">
+              GitHub Models đã retired 30/07/2026. Chờ chốt mặc định: OpenRouter / BYOK.
+            </div>
+            <select class="select-dark" id="ai-provider-select" aria-label="AI Provider preset">
+              <option value="openrouter">OpenRouter (OAuth PKCE / API key)</option>
+              <option value="gemini">Google Gemini API (BYOK)</option>
+              <option value="openai">OpenAI API (BYOK)</option>
+              <option value="deepseek">DeepSeek API (BYOK)</option>
+              <option value="ollama">Ollama Local / LAN</option>
+            </select>
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--comment);margin-top:8px;">
+              <span>Quota ngày</span><span style="font-family:var(--font-mono);">0 / -- tokens</span>
+            </div>
+            <div class="quota-track"><div class="quota-fill"></div></div>
+          </div>
+          <div class="card" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;">
+            <span style="font-size:13px;font-weight:700;color:var(--fg);">Trợ lý AI đơn (Tool Layer)</span>
+            <span style="font-size:11.5px;color:var(--comment);max-width:270px;line-height:1.45;">
+              Gọi công cụ list/read/write/run/verify kèm bằng chứng thật (log, exit code). Không lưu API key trong bản preview HTML.
+            </span>
+          </div>
+        </div>
+        <div class="ai-composer">
+          <input class="ai-input" type="text" disabled placeholder="Cần cấu hình API key trong secure storage..." />
+          <button class="icon-btn" type="button" disabled style="height:32px;opacity:0.45;">Send</button>
+        </div>
+      </section>
+
+      <!-- 5. Sync & Workspace View -->
+      <section class="view" id="view-sync">
+        <div class="scroll-area">
+          <div class="card">
+            <div class="kv-row">
+              <div>
+                <div class="kv-key">GitHub Backend</div>
+                <div class="kv-desc">Chưa đăng nhập (`gh auth` / PAT)</div>
+              </div>
+              <span class="badge badge-yellow">WAIT</span>
+            </div>
+            <div class="kv-row">
+              <div>
+                <div class="kv-key">Presence & Soft Lock</div>
+                <div class="kv-desc">Branch `presence` · ETag 12s</div>
+              </div>
+              <span class="badge badge-blue">40s TTL</span>
+            </div>
+            <div class="kv-row">
+              <div>
+                <div class="kv-key">SHA Conflict Guard</div>
+                <div class="kv-desc">Contents API kèm SHA</div>
+              </div>
+              <span class="badge badge-yellow">409</span>
+            </div>
+            <div class="kv-row">
+              <div>
+                <div class="kv-key">Local Persistence</div>
+                <div class="kv-desc" id="storage-info">localStorage active</div>
+              </div>
+              <span class="badge badge-green">ON</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-label" style="margin-bottom:6px;">Workspace Actions</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="icon-btn accent" id="btn-export-json" type="button" style="height:28px;padding:0 10px;">Export JSON</button>
+              <button class="icon-btn" id="btn-export-file" type="button" style="height:28px;padding:0 10px;">Download active file</button>
+              <button class="icon-btn danger" id="btn-reset-workspace" type="button" style="height:28px;padding:0 10px;">Reset workspace</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-label" style="margin-bottom:4px;">Phase 0 Checklist</div>
+            <div class="check-row"><span class="badge badge-green">OK</span><span>Toolchain local + Lua lint/test (5/5 pass)</span></div>
+            <div class="check-row"><span class="badge badge-green">OK</span><span>CI workflows (Lua, Android APK, iOS IPA)</span></div>
+            <div class="check-row"><span class="badge badge-yellow">WAIT</span><span>GitHub API / Presence ETag (cần `gh auth`)</span></div>
+            <div class="check-row"><span class="badge badge-yellow">WAIT</span><span>AI provider thay GitHub Models (đề xuất OpenRouter)</span></div>
+            <div class="check-row"><span class="badge badge-red">CI</span><span>LÖVE native runner (thiếu SDK local)</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Ultra-Compact Bottom Navigation (46px) -->
+    <nav class="bottom-nav" aria-label="Workspace navigation">
+      <button class="nav-btn" data-view="files" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <span>Files</span>
+      </button>
+      <button class="nav-btn active" data-view="code" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span>Code</span>
+      </button>
+      <button class="nav-btn" data-view="run" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+        <span>Run</span>
+      </button>
+      <button class="nav-btn" data-view="ai" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.8L19 9.7l-4.2 3.1 1.4 5L12 15l-4.2 2.8 1.4-5L5 9.7l5.1-1.9L12 3z"/></svg>
+        <span>AI</span>
+      </button>
+      <button class="nav-btn" data-view="sync" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        <span>Sync</span>
+      </button>
+    </nav>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div style="font-size:13px;font-weight:700;" id="modal-title">Xác nhận</div>
+        <div style="font-size:11.5px;color:var(--fg-muted);line-height:1.45;" id="modal-desc"></div>
+        <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:4px;">
+          <button class="icon-btn" id="modal-cancel" type="button" style="height:28px;padding:0 10px;">Hủy</button>
+          <button class="icon-btn danger" id="modal-ok" type="button" style="height:28px;padding:0 12px;">Đồng ý</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="src/editor-bridge.js"></script>
+  <script>
+    const STORAGE_KEY = "pluse_studio_workspace_v2";
+    const MAX_RINGS = 32;
+
+    const DEFAULT_FILES = {
+      "main.lua": {
+        ext: "LUA", color: "#82aaff", bg: "rgba(130,170,255,0.16)", note: "entry",
+        code: `-- Pluse Studio starter game (Tokyo Night)
+local pluse_math = require("src.pluse_math")
+
+local PALETTE = {
+  bg      = { 0x0a/255, 0x0c/255, 0x12/255 },
+  surface = { 0x1b/255, 0x1f/255, 0x2e/255 },
+  blue    = { 0x82/255, 0xaa/255, 0xff/255 },
+  purple  = { 0xc7/255, 0x92/255, 0xea/255 },
+  green   = { 0xa9/255, 0xdc/255, 0x76/255 },
+}
+
+local state = { time = 0, rings = {}, score = 0 }
+
+local function spawn_ring(x, y)
+  state.rings[#state.rings + 1] = {
+    x = x, y = y,
+    radius = 12,
+    alpha = 0.95,
+    color = (#state.rings % 2 == 0)
+      and PALETTE.blue or PALETTE.purple,
+  }
+  state.score = state.score + 1
+end
+
+function love.load()
+  love.graphics.setBackgroundColor(PALETTE.bg)
+end
+
+function love.update(dt)
+  state.time = state.time + dt
+  for i = #state.rings, 1, -1 do
+    local ring = state.rings[i]
+    ring.radius = ring.radius + dt * 145
+    ring.alpha = pluse_math.clamp(ring.alpha - dt * 0.85, 0, 1)
+    if ring.alpha <= 0.02 then
+      table.remove(state.rings, i)
+    end
+  end
+end
+
+function love.touchpressed(_, x, y)
+  spawn_ring(x, y)
+end
+
+function love.draw()
+  local w, h = love.graphics.getDimensions()
+  local r = 36 + math.sin(state.time * 3.0) * 5
+  love.graphics.setColor(PALETTE.blue)
+  love.graphics.circle("fill", w * 0.5, h * 0.48, r)
+end`
+      },
+      "conf.lua": {
+        ext: "LUA", color: "#89ddff", bg: "rgba(137,221,255,0.16)", note: "config",
+        code: `-- LÖVE 12.x portrait config
+function love.conf(t)
+  t.identity = "pluse-studio-starter"
+  t.version = "12.0"
+  t.window.title = "Pluse Studio"
+  t.window.width = 390
+  t.window.height = 844
+  t.window.resizable = true
+  t.window.highdpi = true
+end`
+      },
+      "src/pluse_math.lua": {
+        ext: "LUA", color: "#73daca", bg: "rgba(115,218,202,0.16)", note: "mod",
+        code: `local pluse_math = {}
+
+function pluse_math.clamp(v, lo, hi)
+  if lo > hi then lo, hi = hi, lo end
+  if v < lo then return lo end
+  if v > hi then return hi end
+  return v
+end
+
+function pluse_math.lerp(a, b, t)
+  return a + (b - a) * pluse_math.clamp(t, 0, 1)
+end
+
+return pluse_math`
+      },
+      "tests/test_pluse_math.lua": {
+        ext: "TST", color: "#a9dc76", bg: "rgba(169,220,118,0.16)", note: "locked",
+        code: `-- Locked unit tests (workers must not edit)
+local m = require("src.pluse_math")
+
+return {
+  ["clamp bounds"] = function(t)
+    t.eq(m.clamp(5, 0, 10), 5)
+    t.eq(m.clamp(-3, 0, 10), 0)
+    t.eq(m.clamp(25, 0, 10), 10)
+  end,
+  ["lerp clamps t"] = function(t)
+    t.approx(m.lerp(10, 20, 0.5), 15, 1e-6)
+  end,
+}`
+      },
+      ".pluse/project.json": {
+        ext: "JSON", color: "#c792ea", bg: "rgba(199,146,234,0.16)", note: "brief",
+        code: `{
+  "schemaVersion": 1,
+  "name": "pluse-starter",
+  "engine": { "runtime": "love2d", "version": "12.x" },
+  "github": { "presenceBranch": "presence", "poll": 12 }
+}`
+      }
+    };
+
+    function metaForPath(path) {
+      if (DEFAULT_FILES[path]) {
+        const { ext, color, bg, note } = DEFAULT_FILES[path];
+        return { ext, color, bg, note };
+      }
+      if (path.endsWith(".json")) return { ext: "JSON", color: "#c792ea", bg: "rgba(199,146,234,0.16)", note: "data" };
+      if (path.startsWith("tests/")) return { ext: "TST", color: "#a9dc76", bg: "rgba(169,220,118,0.16)", note: "locked" };
+      if (path.endsWith(".md")) return { ext: "MD", color: "#ffd166", bg: "rgba(255,209,102,0.16)", note: "doc" };
+      return { ext: "LUA", color: "#82aaff", bg: "rgba(130,170,255,0.16)", note: "file" };
+    }
+
+    function loadWorkspace() {
+      const saved = (() => {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); } catch { return null; }
+      })();
+      if (saved && saved.buffers && Object.keys(saved.buffers).length > 0) {
+        return {
+          buffers: saved.buffers,
+          openTabs: Array.isArray(saved.openTabs) && saved.openTabs.length ? saved.openTabs : [Object.keys(saved.buffers)[0]],
+          activeFile: saved.activeFile && saved.buffers[saved.activeFile] !== undefined ? saved.activeFile : Object.keys(saved.buffers)[0],
+          provider: saved.provider || "openrouter",
+          fontSize: Number(saved.fontSize) || 11.5,
+          wordWrap: Boolean(saved.wordWrap),
+        };
+      }
+      const buffers = {};
+      Object.keys(DEFAULT_FILES).forEach((k) => { buffers[k] = DEFAULT_FILES[k].code; });
+      return {
+        buffers,
+        openTabs: ["main.lua", "src/pluse_math.lua"],
+        activeFile: "main.lua",
+        provider: "openrouter",
+        fontSize: 11.5,
+        wordWrap: false,
+      };
+    }
+
+    const state = loadWorkspace();
+    let activeView = "code";
+    let isFullscreenRun = false;
+    let isPaused = false;
+    let logFilter = "all";
+    let lastLineCount = 0;
+    let lastActiveLine = -1;
+    let errorLine = -1;
+    let rafId = null;
+    let renderScheduled = false;
+    let findMatches = [];
+    let findIndex = -1;
+    let findCaseSensitive = false;
+    let lastUndoTime = 0;
+    let acItems = [];
+    let acIndex = 0;
+    let acReplaceRange = null;
+    let acDrag = null;
+    const dirtyFiles = new Set();
+    const history = {}; // path -> { undo: [{value,start,end}], redo: [] }
+    const logs = [];
+
+    const $ = (sel) => document.querySelector(sel);
+    const appShell = $("#app-shell");
+    const runnerFrame = $("#runner-frame");
+    const editorSurface = $("#editor-surface");
+    const codeScroll = $("#code-scroll");
+    const editorGrid = $("#editor-grid");
+    const codeArea = $("#code-area");
+    const codeInput = $("#code-input");
+    const codeHighlight = $("#code-highlight");
+    const gutter = $("#gutter");
+    const hscroll = $("#hscroll");
+    const hscrollThumb = $("#hscroll-thumb");
+    const quickTokens = $("#quick-tokens");
+    const quickTokensWrap = $("#quick-tokens-wrap");
+    const tabsScroll = $("#tabs-scroll");
+    const statusMsg = $("#editor-status-msg");
+    const cursorPosEl = $("#cursor-pos");
+    const acPopup = $("#ac-popup");
+    const saveStateDot = $("#save-state-dot");
+    const saveStateLabel = $("#save-state-label");
+    const toastEl = $("#toast");
+    const consoleDrawer = $("#console-drawer");
+    const consoleBox = $("#console-box");
+    const logCountEl = $("#log-count");
+    let toastTimer = null;
+    let persistTimer = null;
+    let monoCharWidth = 0;
+    let gutterWidthPx = 36;
+    let hscrollDrag = null;
+    let scrollRaf = 0;
+    let renderedLines = null;
+    let renderedExt = "";
+    let appliedErrorLine = -1;
+    let wrapHeightsApplied = false;
+    const perfStats = {
+      syncs: 0,
+      fullHighlights: 0,
+      linesHighlighted: 0,
+      gutterRowsAdded: 0,
+      gutterRowsRemoved: 0,
+      lastSyncMs: 0,
+    };
+    window.__plusePerf = perfStats;
+
+    function applyEditorPrefs() {
+      const fs = Math.max(9.5, Math.min(16, state.fontSize || 11.5));
+      state.fontSize = fs;
+      const lh = Math.max(14, Math.round(fs * 1.56));
+      document.documentElement.style.setProperty("--code-fs", fs + "px");
+      document.documentElement.style.setProperty("--code-lh", lh + "px");
+      document.documentElement.style.setProperty("--code-lh-num", String(lh));
+      codeScroll.classList.toggle("wrap-on", Boolean(state.wordWrap));
+      editorSurface.classList.toggle("wrap-on", Boolean(state.wordWrap));
+      codeInput.setAttribute("wrap", state.wordWrap ? "soft" : "off");
+      $("#btn-wrap-toggle").classList.toggle("active", Boolean(state.wordWrap));
+      measureMonoCharWidth();
+    }
+
+    function measureMonoCharWidth() {
+      const ctx = measureMonoCharWidth._ctx || (measureMonoCharWidth._ctx = document.createElement("canvas").getContext("2d"));
+      if (!ctx) { monoCharWidth = state.fontSize * 0.62; return; }
+      const cs = getComputedStyle(codeInput);
+      ctx.font = cs.font || `${cs.fontWeight || 400} ${cs.fontSize} ${cs.fontFamily}`;
+      const w = ctx.measureText("MMMMMMMMMM").width / 10;
+      monoCharWidth = w > 0 ? w : state.fontSize * 0.62;
+    }
+
+    function getCurrentLineHeight() {
+      const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--code-lh"));
+      return Number.isFinite(v) && v > 0 ? v : 18;
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
+    }
+
+    function workspacePayload() {
+      return JSON.stringify({
+        buffers: state.buffers,
+        openTabs: state.openTabs,
+        activeFile: state.activeFile,
+        provider: $("#ai-provider-select").value,
+        fontSize: state.fontSize,
+        wordWrap: state.wordWrap,
+      });
+    }
+
+    function persistWorkspace() {
+      try {
+        const payload = workspacePayload();
+        localStorage.setItem(STORAGE_KEY, payload);
+        const bytes = new Blob([payload]).size;
+        $("#storage-info").textContent = `localStorage · ${(bytes / 1024).toFixed(1)} KB`;
+      } catch {
+        $("#storage-info").textContent = "localStorage unavailable";
+      }
+    }
+
+    function schedulePersist() {
+      clearTimeout(persistTimer);
+      persistTimer = setTimeout(() => {
+        persistTimer = null;
+        persistWorkspace();
+      }, 350);
+    }
+
+    function updateSaveIndicator() {
+      const hasDirty = dirtyFiles.size > 0;
+      const cls = "status-dot " + (hasDirty ? "dirty" : "saved");
+      const label = hasDirty ? `${dirtyFiles.size} unsaved` : "saved";
+      if (saveStateDot.className !== cls) saveStateDot.className = cls;
+      if (saveStateLabel.textContent !== label) saveStateLabel.textContent = label;
+    }
+
+    function ensureHistory(path) {
+      if (!history[path]) history[path] = { undo: [], redo: [] };
+      return history[path];
+    }
+
+    function updateUndoRedoButtons() {
+      const h = ensureHistory(state.activeFile);
+      $("#btn-undo").disabled = h.undo.length === 0;
+      $("#btn-redo").disabled = h.redo.length === 0;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    const LUA_RE = /(--[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(0x[0-9a-fA-F]+|\b\d+(?:\.\d+)?\b)|\b(local|function|end|if|then|elseif|else|for|in|do|while|repeat|until|return|and|or|not|break)\b|\b(true|false|nil)\b|\b(love|math|table|string|require|tostring|tonumber|ipairs|pairs|pcall|xpcall|assert|error|print)\b|(\b[a-zA-Z_][a-zA-Z0-9_]*)(?=\s*\()/g;
+    const JSON_RE = /("(?:\\.|[^"\\])*")(\s*:)?|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|\b(true|false|null)\b/g;
+
+    function highlightLuaLine(line) {
+      LUA_RE.lastIndex = 0;
+      let out = "";
+      let last = 0;
+      let m;
+      while ((m = LUA_RE.exec(line)) !== null) {
+        out += escapeHtml(line.slice(last, m.index));
+        if (m[1]) out += `<span class="tok-com">${escapeHtml(m[1])}</span>`;
+        else if (m[2]) out += `<span class="tok-str">${escapeHtml(m[2])}</span>`;
+        else if (m[3]) out += `<span class="tok-num">${escapeHtml(m[3])}</span>`;
+        else if (m[4]) out += `<span class="tok-kw">${escapeHtml(m[4])}</span>`;
+        else if (m[5]) out += `<span class="tok-bool">${escapeHtml(m[5])}</span>`;
+        else if (m[6]) out += `<span class="tok-api">${escapeHtml(m[6])}</span>`;
+        else if (m[7]) out += `<span class="tok-fn">${escapeHtml(m[7])}</span>`;
+        last = LUA_RE.lastIndex;
+      }
+      out += escapeHtml(line.slice(last));
+      return out || " ";
+    }
+
+    function highlightJsonLine(line) {
+      JSON_RE.lastIndex = 0;
+      let out = "";
+      let last = 0;
+      let m;
+      while ((m = JSON_RE.exec(line)) !== null) {
+        out += escapeHtml(line.slice(last, m.index));
+        if (m[1] && m[2]) out += `<span class="tok-key">${escapeHtml(m[1])}</span>${escapeHtml(m[2])}`;
+        else if (m[1]) out += `<span class="tok-str">${escapeHtml(m[1])}</span>`;
+        else if (m[3]) out += `<span class="tok-num">${escapeHtml(m[3])}</span>`;
+        else if (m[4]) out += `<span class="tok-kw">${escapeHtml(m[4])}</span>`;
+        last = JSON_RE.lastIndex;
+      }
+      out += escapeHtml(line.slice(last));
+      return out || " ";
+    }
+
+    function highlightMdLine(line) {
+      if (/^\s{0,3}#{1,6}\s/.test(line)) return `<span class="tok-md-h">${escapeHtml(line)}</span>`;
+      return escapeHtml(line)
+        .replace(/(`[^`]+`)/g, '<span class="tok-api">$1</span>')
+        .replace(/(\*\*[^*]+\*\*)/g, '<span class="tok-kw">$1</span>') || " ";
+    }
+
+    function highlightLine(line, ext) {
+      if (ext === "json") return highlightJsonLine(line);
+      if (ext === "md") return highlightMdLine(line);
+      return highlightLuaLine(line);
+    }
+
+    function fileExtLower(path) {
+      const m = (path || "").toLowerCase().match(/\.([a-z0-9]+)$/);
+      return m ? m[1] : "lua";
+    }
+
+    function getCursorLineInfo() {
+      const text = codeInput.value;
+      const pos = codeInput.selectionStart || 0;
+      let line = 1;
+      for (let i = 0; i < pos; i++) {
+        if (text.charCodeAt(i) === 10) line++;
+      }
+      const nl = text.lastIndexOf("\n", pos - 1);
+      return { pos, line, col: pos - nl };
+    }
+
+    function updateActiveClasses(activeLine) {
+      if (lastActiveLine === activeLine) return;
+      const prevCl = codeHighlight.children[lastActiveLine - 1];
+      if (prevCl) prevCl.classList.remove("active");
+      const nextCl = codeHighlight.children[activeLine - 1];
+      if (nextCl) nextCl.classList.add("active");
+
+      const prevGn = gutter.children[lastActiveLine - 1];
+      if (prevGn) prevGn.classList.remove("active");
+      const nextGn = gutter.children[activeLine - 1];
+      if (nextGn) nextGn.classList.add("active");
+
+      lastActiveLine = activeLine;
+    }
+
+    function applyErrorClasses(force = false) {
+      if (!force && appliedErrorLine === errorLine) return;
+      if (appliedErrorLine > 0) {
+        const prevCl = codeHighlight.children[appliedErrorLine - 1];
+        if (prevCl) prevCl.classList.remove("error");
+        const prevGn = gutter.children[appliedErrorLine - 1];
+        if (prevGn) prevGn.classList.remove("error");
+      }
+      if (errorLine > 0) {
+        const nextCl = codeHighlight.children[errorLine - 1];
+        if (nextCl) nextCl.classList.add("error");
+        const nextGn = gutter.children[errorLine - 1];
+        if (nextGn) nextGn.classList.add("error");
+      }
+      appliedErrorLine = errorLine;
+    }
+
+    function updateCursorUI() {
+      const { line, col } = getCursorLineInfo();
+      cursorPosEl.textContent = `Ln ${line}, Col ${col}`;
+      updateActiveClasses(line);
+    }
+
+    // Incremental gutter: only add/remove rows that actually changed (Enter/Delete = O(1) DOM).
+    function ensureGutter(lineCount) {
+      const gns = gutter.children;
+      if (lastLineCount === 0) {
+        for (let i = 0; i < gns.length; i++) gns[i].className = "gn";
+      }
+      if (gns.length < lineCount) {
+        const frag = document.createDocumentFragment();
+        for (let i = gns.length; i < lineCount; i++) {
+          const d = document.createElement("div");
+          d.className = "gn" + ((i + 1) === errorLine ? " error" : "");
+          d.dataset.line = String(i + 1);
+          d.textContent = String(i + 1);
+          frag.appendChild(d);
+        }
+        perfStats.gutterRowsAdded += lineCount - gns.length;
+        gutter.appendChild(frag);
+      } else if (gns.length > lineCount) {
+        const removed = gns.length - lineCount;
+        for (let i = gns.length - 1; i >= lineCount; i--) gutter.removeChild(gns[i]);
+        perfStats.gutterRowsRemoved += removed;
+      }
+      const digits = Math.max(2, String(lineCount).length);
+      const cw = monoCharWidth || state.fontSize * 0.62;
+      const w = Math.ceil(digits * cw * 0.86 + 18);
+      if (w !== gutterWidthPx || gutter.style.width === "") {
+        gutter.style.width = w + "px";
+        gutter.style.minWidth = w + "px";
+        gutterWidthPx = w;
+        editorSurface.style.setProperty("--gutter-w", w + "px");
+      }
+      lastLineCount = lineCount;
+    }
+
+    // Incremental syntax highlighting: only re-tokenize lines whose text changed.
+    // Returns { full, changed } so layout knows which rows need re-measuring.
+    function syncHighlight(lines, ext, forceFull) {
+      const lineCount = lines.length;
+      const changed = [];
+      if (forceFull || !renderedLines || renderedExt !== ext) {
+        let html = "";
+        for (let i = 0; i < lineCount; i++) {
+          html += `<div class="cl">${highlightLine(lines[i], ext)}</div>`;
+        }
+        codeHighlight.innerHTML = html;
+        renderedLines = lines.slice();
+        renderedExt = ext;
+        lastActiveLine = -1;
+        perfStats.fullHighlights++;
+        perfStats.linesHighlighted += lineCount;
+        applyErrorClasses(true);
+        return { full: true, changed };
+      }
+      const cls = codeHighlight.children;
+      const oldLen = renderedLines.length;
+      const common = Math.min(oldLen, lineCount);
+      for (let i = 0; i < common; i++) {
+        if (lines[i] !== renderedLines[i]) {
+          cls[i].innerHTML = highlightLine(lines[i], ext);
+          renderedLines[i] = lines[i];
+          changed.push(i);
+        }
+      }
+      if (lineCount > oldLen) {
+        const frag = document.createDocumentFragment();
+        for (let i = oldLen; i < lineCount; i++) {
+          const div = document.createElement("div");
+          div.className = "cl";
+          div.innerHTML = highlightLine(lines[i], ext);
+          frag.appendChild(div);
+          renderedLines.push(lines[i]);
+          changed.push(i);
+        }
+        codeHighlight.appendChild(frag);
+      } else if (lineCount < oldLen) {
+        for (let i = oldLen - 1; i >= lineCount; i--) {
+          codeHighlight.removeChild(cls[i]);
+        }
+        renderedLines.length = lineCount;
+      }
+      perfStats.linesHighlighted += changed.length;
+      return { full: false, changed };
+    }
+
+    function updateHScroll() {
+      const maxScroll = Math.max(0, codeScroll.scrollWidth - codeScroll.clientWidth);
+      const overflow = !state.wordWrap && maxScroll > 1;
+      hscroll.classList.toggle("open", overflow);
+      editorSurface.classList.toggle("hscroll-active", overflow && codeScroll.scrollLeft > 1);
+      if (!overflow) {
+        hscrollThumb.style.width = "0px";
+        hscrollThumb.style.transform = "translateX(0px)";
+        return;
+      }
+      const trackW = Math.max(0, hscroll.clientWidth - 8);
+      const ratio = codeScroll.clientWidth / Math.max(1, codeScroll.scrollWidth);
+      const thumbW = Math.min(trackW || 28, Math.max(28, Math.round(trackW * ratio)));
+      const maxThumbX = Math.max(0, trackW - thumbW);
+      const x = maxScroll > 0 ? Math.round((codeScroll.scrollLeft / maxScroll) * maxThumbX) : 0;
+      hscrollThumb.style.width = thumbW + "px";
+      hscrollThumb.style.transform = `translateX(${x}px)`;
+    }
+
+    function updateQuickFades() {
+      if (!quickTokens) return;
+      const max = quickTokens.scrollWidth - quickTokens.clientWidth;
+      quickTokensWrap.classList.toggle("can-left", quickTokens.scrollLeft > 2);
+      quickTokensWrap.classList.toggle("can-right", max > 2 && quickTokens.scrollLeft < max - 2);
+    }
+
+    function scrollLineIntoView(line, mode = "center") {
+      const cl = codeHighlight.children[line - 1];
+      if (!cl) return;
+      const scRect = codeScroll.getBoundingClientRect();
+      const clRect = cl.getBoundingClientRect();
+      if (mode === "center") {
+        const targetTop = codeScroll.scrollTop + (clRect.top - scRect.top) - Math.max(0, (codeScroll.clientHeight - clRect.height) / 2);
+        codeScroll.scrollTop = Math.max(0, targetTop);
+      } else if (mode === "top") {
+        const targetTop = codeScroll.scrollTop + (clRect.top - scRect.top) - 3 * getCurrentLineHeight();
+        codeScroll.scrollTop = Math.max(0, targetTop);
+      } else {
+        const margin = Math.min(4 * getCurrentLineHeight(), codeScroll.clientHeight * 0.25);
+        if (clRect.top < scRect.top + margin) codeScroll.scrollTop -= (scRect.top + margin - clRect.top);
+        else if (clRect.bottom > scRect.bottom - margin) codeScroll.scrollTop += (clRect.bottom - (scRect.bottom - margin));
+      }
+    }
+
+    function ensureCursorVisible() {
+      if (activeView !== "code" || document.activeElement !== codeInput) return;
+      const { line } = getCursorLineInfo();
+      const cl = codeHighlight.children[line - 1];
+      if (!cl) return;
+      const scRect = codeScroll.getBoundingClientRect();
+      const clRect = cl.getBoundingClientRect();
+      const margin = 8;
+      if (clRect.top < scRect.top + margin) codeScroll.scrollTop -= (scRect.top + margin - clRect.top);
+      else if (clRect.bottom > scRect.bottom - margin) codeScroll.scrollTop += (clRect.bottom - (scRect.bottom - margin));
+
+      if (!state.wordWrap && monoCharWidth > 0) {
+        const before = codeInput.value.slice(0, codeInput.selectionStart || 0);
+        const lineText = before.slice(before.lastIndexOf("\n") + 1);
+        let cols = 0;
+        for (let i = 0; i < lineText.length; i++) cols += lineText.charCodeAt(i) === 9 ? 2 : 1;
+        const padL = parseFloat(getComputedStyle(codeInput).paddingLeft) || 12;
+        const caretX = padL + cols * monoCharWidth;
+        const visibleW = Math.max(40, codeScroll.clientWidth - gutterWidthPx);
+        const margin = 12;
+        if (caretX < codeScroll.scrollLeft + margin) {
+          codeScroll.scrollLeft = Math.max(0, caretX - margin);
+        } else if (caretX > codeScroll.scrollLeft + visibleW - margin) {
+          codeScroll.scrollLeft = Math.max(0, caretX - (visibleW - margin));
+        }
+      }
+      updateHScroll();
+    }
+
+    function syncEditorLayout(forceGutter = false, revealCursor = false) {
+      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+      perfStats.syncs++;
+      const text = codeInput.value;
+      const lines = text.split("\n");
+      const lineCount = lines.length;
+      const ext = fileExtLower(state.activeFile);
+      const { line: activeLine, col } = getCursorLineInfo();
+      cursorPosEl.textContent = `Ln ${activeLine}, Col ${col}`;
+
+      if (!monoCharWidth) measureMonoCharWidth();
+
+      // Zero-drift line-by-line highlight DOM (same box metrics as the textarea),
+      // patched incrementally so typing only re-tokenizes the changed lines.
+      const hl = syncHighlight(lines, ext, forceGutter);
+      if (hl.full) {
+        const gns = gutter.children;
+        for (let i = 0; i < gns.length; i++) gns[i].classList.remove("active");
+      }
+      ensureGutter(lineCount);
+      updateActiveClasses(activeLine);
+      applyErrorClasses(false);
+
+      const lh = getCurrentLineHeight();
+      const inputCS = getComputedStyle(codeInput);
+      const padL = parseFloat(inputCS.paddingLeft) || 12;
+      const padR = parseFloat(inputCS.paddingRight) || 16;
+      const viewW = Math.max(120, codeScroll.clientWidth || 320);
+      const avail = Math.max(80, viewW - gutterWidthPx);
+      let contentW;
+      if (state.wordWrap) {
+        contentW = Math.max(avail, 120);
+      } else {
+        let maxCols = 0;
+        for (let i = 0; i < lineCount; i++) {
+          const line = lines[i];
+          let cols = line.length;
+          if (line.indexOf("\t") !== -1) {
+            for (let j = 0; j < line.length; j++) if (line.charCodeAt(j) === 9) cols++;
+          }
+          if (cols > maxCols) maxCols = cols;
+        }
+        contentW = Math.max(avail, Math.ceil(maxCols * monoCharWidth + padL + padR) + 12);
+      }
+      codeArea.style.width = contentW + "px";
+      editorGrid.style.width = Math.ceil(gutterWidthPx + contentW) + "px";
+      editorGrid.style.minHeight = Math.max(1, codeScroll.clientHeight || 200) + "px";
+
+      // Line-number rows mirror the exact rendered height of each code line
+      // (keeps gutters aligned even when word wrap turns one line into several rows).
+      // With wrap off every row is a fixed --code-lh, so zero layout reads are needed.
+      const cls = codeHighlight.children;
+      const gns = gutter.children;
+      if (!state.wordWrap) {
+        if (wrapHeightsApplied) {
+          for (let i = 0; i < gns.length; i++) gns[i].style.height = "";
+          wrapHeightsApplied = false;
+        }
+      } else if (gns.length === lineCount && cls.length === lineCount) {
+        if (hl.full || !wrapHeightsApplied) {
+          const heights = new Array(lineCount);
+          for (let i = 0; i < lineCount; i++) heights[i] = cls[i].getBoundingClientRect().height;
+          for (let i = 0; i < lineCount; i++) gns[i].style.height = Math.max(lh, heights[i]) + "px";
+          wrapHeightsApplied = true;
+        } else if (hl.changed.length) {
+          // Batch all reads before all writes to avoid layout thrashing.
+          const heights = new Array(hl.changed.length);
+          for (let k = 0; k < hl.changed.length; k++) {
+            const idx = hl.changed[k];
+            if (cls[idx]) heights[k] = cls[idx].getBoundingClientRect().height;
+          }
+          for (let k = 0; k < hl.changed.length; k++) {
+            const idx = hl.changed[k];
+            if (gns[idx] && heights[k] != null) gns[idx].style.height = Math.max(lh, heights[k]) + "px";
+          }
+        }
+      }
+
+      // The textarea must never keep its own internal scroll offset.
+      if (codeInput.scrollTop !== 0) codeInput.scrollTop = 0;
+      if (codeInput.scrollLeft !== 0) codeInput.scrollLeft = 0;
+
+      updateHScroll();
+      updateQuickFades();
+      if (revealCursor) ensureCursorVisible();
+      if (acPopup.classList.contains("open")) positionAutocomplete();
+      const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
+      perfStats.lastSyncMs = t1 - t0;
+    }
+
+    let pendingForceGutter = false;
+    let pendingRevealCursor = false;
+    function scheduleEditorSync(forceGutter = false, revealCursor = false) {
+      pendingForceGutter = pendingForceGutter || forceGutter;
+      pendingRevealCursor = pendingRevealCursor || revealCursor;
+      if (renderScheduled) return;
+      renderScheduled = true;
+      requestAnimationFrame(() => {
+        renderScheduled = false;
+        const fg = pendingForceGutter;
+        const rv = pendingRevealCursor;
+        pendingForceGutter = false;
+        pendingRevealCursor = false;
+        syncEditorLayout(fg, rv);
+      });
+    }
+
+    let lastTabsSignature = "";
+    function renderTabs() {
+      // Skip DOM rebuild on every keystroke when tab visuals did not change.
+      const signature = state.activeFile + "\u0001" + state.openTabs.map((p) => (dirtyFiles.has(p) ? "1" : "0") + p).join("\u0002");
+      if (signature === lastTabsSignature) return;
+      lastTabsSignature = signature;
+      const frag = document.createDocumentFragment();
+      state.openTabs.forEach((path) => {
+        const tab = document.createElement("div");
+        tab.className = "file-tab" + (path === state.activeFile ? " active" : "");
+        const dot = dirtyFiles.has(path) ? `<span class="dirty-dot"></span>` : "";
+        const name = path.split("/").pop();
+        const closeBtn = state.openTabs.length > 1 ? `<span class="tab-close" data-close="${escapeHtml(path)}">×</span>` : "";
+        tab.innerHTML = `${dot}<span>${escapeHtml(name)}</span>${closeBtn}`;
+        tab.addEventListener("click", (e) => {
+          const closePath = e.target.getAttribute("data-close");
+          if (closePath) {
+            e.stopPropagation();
+            closeTab(closePath);
+            return;
+          }
+          openFile(path);
+        });
+        frag.appendChild(tab);
+      });
+      tabsScroll.innerHTML = "";
+      tabsScroll.appendChild(frag);
+      revealActiveTab();
+    }
+
+    function closeTab(path) {
+      const idx = state.openTabs.indexOf(path);
+      if (idx === -1 || state.openTabs.length <= 1) return;
+      state.openTabs.splice(idx, 1);
+      if (state.activeFile === path) {
+        openFile(state.openTabs[Math.max(0, idx - 1)]);
+      } else {
+        renderTabs();
+      }
+      persistWorkspace();
+    }
+
+    function renderFileList() {
+      const filter = ($("#file-filter").value || "").trim().toLowerCase();
+      const list = $("#file-list");
+      const entries = Object.keys(state.buffers).sort().filter((p) => !filter || p.toLowerCase().includes(filter));
+      $("#file-count-badge").textContent = `${Object.keys(state.buffers).length} files`;
+
+      const frag = document.createDocumentFragment();
+      entries.forEach((path) => {
+        const meta = metaForPath(path);
+        const lines = state.buffers[path].split("\n").length;
+        const row = document.createElement("div");
+        row.className = "file-row" + (path === state.activeFile ? " selected" : "");
+        const badgeCls = meta.note === "locked" ? "badge-green" : dirtyFiles.has(path) ? "badge-yellow" : "badge-muted";
+        const canDelete = meta.note !== "locked" && Object.keys(state.buffers).length > 1;
+        row.innerHTML = `
+          <div class="file-ext" style="color:${meta.color};background:${meta.bg};">${meta.ext}</div>
+          <div class="file-meta">
+            <div class="file-name">${escapeHtml(path)}</div>
+            <div class="file-sub">${lines} ln · ${state.buffers[path].length} B</div>
+          </div>
+          <span class="badge ${badgeCls}">${dirtyFiles.has(path) ? "mod" : meta.note}</span>
+          ${canDelete ? `<button class="icon-btn" data-del="${escapeHtml(path)}" type="button" title="Delete" style="padding:0 5px;color:var(--comment);">×</button>` : ""}
+        `;
+        row.addEventListener("click", (e) => {
+          const delPath = e.target.getAttribute("data-del");
+          if (delPath) {
+            e.stopPropagation();
+            openConfirm(`Xóa "${delPath}"?`, "File sẽ bị xóa khỏi workspace local.", () => {
+              delete state.buffers[delPath];
+              dirtyFiles.delete(delPath);
+              const tIdx = state.openTabs.indexOf(delPath);
+              if (tIdx !== -1) state.openTabs.splice(tIdx, 1);
+              if (state.activeFile === delPath) {
+                const next = state.openTabs[0] || Object.keys(state.buffers)[0];
+                state.activeFile = next;
+                if (!state.openTabs.includes(next)) state.openTabs.push(next);
+              }
+              openFile(state.activeFile);
+              persistWorkspace();
+              showToast(`Đã xóa ${delPath}`);
+            });
+            return;
+          }
+          openFile(path);
+          switchView("code");
+        });
+        frag.appendChild(row);
+      });
+      list.innerHTML = "";
+      list.appendChild(frag);
+    }
+
+    function defaultStatusFor(path) {
+      const ext = fileExtLower(path);
+      if (metaForPath(path).note === "locked") return "Locked test file";
+      return ext === "json" ? "JSON" : ext === "md" ? "Markdown" : "Lua 5.1 / LuaJIT";
+    }
+
+    function openFile(path) {
+      if (state.buffers[path] === undefined) return;
+      if (!state.openTabs.includes(path)) state.openTabs.push(path);
+      state.activeFile = path;
+      errorLine = -1;
+      hideAutocomplete();
+      codeInput.value = state.buffers[path];
+      codeInput.scrollTop = 0;
+      codeInput.scrollLeft = 0;
+      codeScroll.scrollTop = 0;
+      codeScroll.scrollLeft = 0;
+      statusMsg.className = "editor-status-msg";
+      statusMsg.textContent = defaultStatusFor(path);
+      applyEditorPrefs();
+      renderTabs();
+      renderFileList();
+      syncEditorLayout(true);
+      updateUndoRedoButtons();
+      updateSaveIndicator();
+      if ($("#find-bar").classList.contains("open")) runFind();
+    }
+
+    function revealActiveTab() {
+      const tab = tabsScroll.querySelector(".file-tab.active");
+      if (!tab) return;
+      const tr = tab.getBoundingClientRect();
+      const sr = tabsScroll.getBoundingClientRect();
+      if (tr.left < sr.left) tabsScroll.scrollLeft -= (sr.left - tr.left + 8);
+      else if (tr.right > sr.right) tabsScroll.scrollLeft += (tr.right - sr.right + 8);
+    }
+
+    // Confirm modal helper (never uses window.confirm)
+    let modalCallback = null;
+    function openConfirm(title, desc, onOk) {
+      $("#modal-title").textContent = title;
+      $("#modal-desc").textContent = desc;
+      modalCallback = onOk;
+      $("#confirm-modal").classList.add("open");
+    }
+    $("#modal-cancel").addEventListener("click", () => {
+      modalCallback = null;
+      $("#confirm-modal").classList.remove("open");
+    });
+    $("#modal-ok").addEventListener("click", () => {
+      const fn = modalCallback;
+      modalCallback = null;
+      $("#confirm-modal").classList.remove("open");
+      if (fn) fn();
+    });
+
+    // Lua Balance / Static Check (zero-dependency client check)
+    function checkLuaBalance(code) {
+      if (!state.activeFile.endsWith(".lua")) {
+        if (state.activeFile.endsWith(".json")) {
+          try { JSON.parse(code); return { ok: true, msg: "JSON valid" }; }
+          catch (e) { return { ok: false, msg: "JSON: " + e.message }; }
+        }
+        return { ok: true, msg: "No Lua check needed" };
+      }
+      // Strip multiline comments, long strings, single-line comments, and quoted strings
+      const clean = code
+        .replace(/--\[\[[\s\S]*?\]\]/g, (s) => s.replace(/[^\n]/g, " "))
+        .replace(/\[\[[\s\S]*?\]\]/g, (s) => s.replace(/[^\n]/g, " "))
+        .replace(/--[^\n]*/g, "")
+        .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, (s) => s.replace(/[^\n]/g, " "));
+
+      const stack = [];
+      const lines = clean.split("\n");
+      const opens = { "(": ")", "{": "}", "[": "]" };
+      const closes = { ")": "(", "}": "{", "]": "[" };
+
+      for (let li = 0; li < lines.length; li++) {
+        const line = lines[li];
+        for (let ci = 0; ci < line.length; ci++) {
+          const ch = line[ci];
+          if (opens[ch]) stack.push({ t: ch, line: li + 1 });
+          else if (closes[ch]) {
+            const top = stack[stack.length - 1];
+            if (!top || top.t !== closes[ch]) return { ok: false, line: li + 1, msg: `L${li + 1}: unexpected '${ch}'` };
+            stack.pop();
+          }
+        }
+        const words = line.match(/\b(function|if|for|while|repeat|until|end)\b/g) || [];
+        for (const w of words) {
+          if (w === "function" || w === "if" || w === "for" || w === "while" || w === "repeat") {
+            stack.push({ t: w, line: li + 1 });
+          } else if (w === "end") {
+            if (!stack.length || stack[stack.length - 1].t === "repeat") {
+              return { ok: false, line: li + 1, msg: `L${li + 1}: unexpected 'end'` };
+            }
+            const top = stack[stack.length - 1];
+            if (["function", "if", "for", "while"].includes(top.t)) stack.pop();
+            else return { ok: false, line: li + 1, msg: `L${li + 1}: unclosed '${top.t}'` };
+          } else if (w === "until") {
+            if (!stack.length || stack[stack.length - 1].t !== "repeat") {
+              return { ok: false, line: li + 1, msg: `L${li + 1}: unexpected 'until'` };
+            }
+            stack.pop();
+          }
+        }
+      }
+      if (stack.length > 0) {
+        const top = stack[stack.length - 1];
+        return { ok: false, line: top.line, msg: `L${top.line}: unclosed '${top.t}'` };
+      }
+      return { ok: true, msg: `OK · ${lines.length} lines balanced` };
+    }
+
+    function jumpToLine(lineNum) {
+      const lines = codeInput.value.split("\n");
+      const target = Math.max(1, Math.min(lines.length, Math.floor(lineNum) || 1));
+      let offset = 0;
+      for (let i = 0; i < target - 1; i++) offset += lines[i].length + 1;
+      codeInput.focus();
+      codeInput.setSelectionRange(offset, offset);
+      updateCursorUI();
+      scrollLineIntoView(target, "top");
+      updateHScroll();
+    }
+
+    $("#btn-check-lua").addEventListener("click", () => {
+      const res = checkLuaBalance(codeInput.value);
+      errorLine = (!res.ok && res.line) ? res.line : -1;
+      statusMsg.className = "editor-status-msg " + (res.ok ? "ok" : "err");
+      statusMsg.textContent = res.msg;
+      appendLog(res.ok ? "ok" : "warn", `[check] ${state.activeFile}: ${res.msg}`);
+      syncEditorLayout(false);
+      if (!res.ok && res.line) jumpToLine(res.line);
+      showToast(res.msg);
+    });
+
+    statusMsg.addEventListener("click", () => {
+      if (errorLine > 0) jumpToLine(errorLine);
+    });
+
+    // Find & Replace (consistent case-sensitivity for Find & Replace All)
+    function escapeRegExp(s) {
+      return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function runFind() {
+      const q = $("#find-input").value;
+      findMatches = [];
+      findIndex = -1;
+      if (!q) { $("#find-count").textContent = "0/0"; return; }
+      const hay = findCaseSensitive ? codeInput.value : codeInput.value.toLowerCase();
+      const needle = findCaseSensitive ? q : q.toLowerCase();
+      let idx = 0;
+      while ((idx = hay.indexOf(needle, idx)) !== -1) {
+        findMatches.push(idx);
+        idx += needle.length;
+      }
+      if (findMatches.length > 0) {
+        findIndex = 0;
+        $("#find-count").textContent = `1/${findMatches.length}`;
+      } else {
+        $("#find-count").textContent = "0/0";
+      }
+    }
+
+    function selectMatch(i) {
+      if (!findMatches.length) return;
+      findIndex = (i + findMatches.length) % findMatches.length;
+      const start = findMatches[findIndex];
+      const len = $("#find-input").value.length;
+      codeInput.focus();
+      codeInput.setSelectionRange(start, start + len);
+      const line = codeInput.value.slice(0, start).split("\n").length;
+      $("#find-count").textContent = `${findIndex + 1}/${findMatches.length}`;
+      updateCursorUI();
+      scrollLineIntoView(line, "center");
+      updateHScroll();
+    }
+
+    $("#btn-find-toggle").addEventListener("click", () => {
+      const open = $("#find-bar").classList.toggle("open");
+      if (open) { $("#find-input").focus(); runFind(); }
+    });
+    $("#btn-find-case").addEventListener("click", () => {
+      findCaseSensitive = !findCaseSensitive;
+      $("#btn-find-case").classList.toggle("active", findCaseSensitive);
+      runFind();
+    });
+    $("#btn-find-close").addEventListener("click", () => $("#find-bar").classList.remove("open"));
+    $("#find-input").addEventListener("input", runFind);
+    $("#btn-find-next").addEventListener("click", () => selectMatch(findIndex + 1));
+    $("#btn-find-prev").addEventListener("click", () => selectMatch(findIndex - 1));
+    $("#btn-replace-one").addEventListener("click", () => {
+      if (!findMatches.length) return;
+      const q = $("#find-input").value;
+      const rep = $("#replace-input").value;
+      const start = findMatches[Math.max(0, findIndex)];
+      pushUndo(true);
+      codeInput.value = codeInput.value.slice(0, start) + rep + codeInput.value.slice(start + q.length);
+      codeInput.setSelectionRange(start + rep.length, start + rep.length);
+      onCodeChanged();
+      runFind();
+    });
+    $("#btn-replace-all").addEventListener("click", () => {
+      const q = $("#find-input").value;
+      if (!q || !findMatches.length) return;
+      const rep = $("#replace-input").value;
+      const flags = findCaseSensitive ? "g" : "gi";
+      const re = new RegExp(escapeRegExp(q), flags);
+      const count = findMatches.length;
+      pushUndo(true);
+      codeInput.value = codeInput.value.replace(re, () => rep);
+      onCodeChanged();
+      runFind();
+      showToast(`Replaced ${count}`);
+    });
+
+    // Go-to-line bar
+    function openGotoBar() {
+      const bar = $("#goto-bar");
+      bar.classList.add("open");
+      const inp = $("#goto-input");
+      inp.value = String(getCursorLineInfo().line);
+      inp.focus();
+      inp.select();
+    }
+    cursorPosEl.addEventListener("click", openGotoBar);
+    $("#btn-goto-close").addEventListener("click", () => $("#goto-bar").classList.remove("open"));
+    $("#btn-goto-ok").addEventListener("click", () => {
+      const ln = parseInt($("#goto-input").value, 10);
+      $("#goto-bar").classList.remove("open");
+      if (Number.isFinite(ln)) jumpToLine(ln);
+    });
+    $("#goto-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); $("#btn-goto-ok").click(); }
+      else if (e.key === "Escape") { $("#goto-bar").classList.remove("open"); codeInput.focus(); }
+    });
+
+    // Font size & Word Wrap controls
+    $("#btn-font-dec").addEventListener("click", () => {
+      state.fontSize = Math.max(9.5, +(state.fontSize - 0.5).toFixed(1));
+      applyEditorPrefs();
+      syncEditorLayout(true);
+      persistWorkspace();
+      showToast(`Font ${state.fontSize}px`);
+    });
+    $("#btn-font-inc").addEventListener("click", () => {
+      state.fontSize = Math.min(16, +(state.fontSize + 0.5).toFixed(1));
+      applyEditorPrefs();
+      syncEditorLayout(true);
+      persistWorkspace();
+      showToast(`Font ${state.fontSize}px`);
+    });
+    $("#btn-wrap-toggle").addEventListener("click", () => {
+      state.wordWrap = !state.wordWrap;
+      codeScroll.scrollLeft = 0;
+      applyEditorPrefs();
+      syncEditorLayout(true);
+      persistWorkspace();
+      showToast(state.wordWrap ? "Word wrap: ON" : "Word wrap: OFF");
+    });
+
+    // Smart Undo / Redo with cursor snapshot & coalescing
+    function snapshot() {
+      return { value: codeInput.value, start: codeInput.selectionStart || 0, end: codeInput.selectionEnd || 0 };
+    }
+
+    function pushUndo(force = false) {
+      const now = Date.now();
+      if (!force && now - lastUndoTime < 450) return;
+      lastUndoTime = now;
+      const h = ensureHistory(state.activeFile);
+      const last = h.undo[h.undo.length - 1];
+      if (!last || last.value !== codeInput.value) {
+        h.undo.push(snapshot());
+        if (h.undo.length > 80) h.undo.shift();
+        h.redo.length = 0;
+      }
+    }
+
+    function applySnapshot(snap) {
+      codeInput.value = snap.value;
+      const s = Math.min(snap.start, snap.value.length);
+      const e = Math.min(snap.end, snap.value.length);
+      codeInput.focus();
+      codeInput.setSelectionRange(s, e);
+      onCodeChanged();
+    }
+
+    function onCodeChanged() {
+      state.buffers[state.activeFile] = codeInput.value;
+      dirtyFiles.add(state.activeFile);
+      if (errorLine !== -1) {
+        errorLine = -1;
+        statusMsg.className = "editor-status-msg";
+        statusMsg.textContent = defaultStatusFor(state.activeFile);
+      }
+      updateSaveIndicator();
+      updateUndoRedoButtons();
+      renderTabs();
+      scheduleEditorSync(false, true);
+      schedulePersist();
+    }
+
+    $("#btn-undo").addEventListener("click", () => {
+      const h = ensureHistory(state.activeFile);
+      if (!h.undo.length) return;
+      h.redo.push(snapshot());
+      applySnapshot(h.undo.pop());
+    });
+    $("#btn-redo").addEventListener("click", () => {
+      const h = ensureHistory(state.activeFile);
+      if (!h.redo.length) return;
+      h.undo.push(snapshot());
+      applySnapshot(h.redo.pop());
+    });
+
+    // Lua / LÖVE Autocomplete (zero-dependency)
+    const LUA_SUGGESTIONS = [
+      { label: "local", kind: "kw", insert: "local " },
+      { label: "function", kind: "kw", insert: "function " },
+      { label: "return", kind: "kw", insert: "return " },
+      { label: "elseif", kind: "kw", insert: "elseif  then" },
+      { label: "repeat", kind: "kw", insert: "repeat\n  \nuntil " },
+      { label: "ipairs", kind: "api", insert: "ipairs()" },
+      { label: "pairs", kind: "api", insert: "pairs()" },
+      { label: "require", kind: "api", insert: 'require("")' },
+      { label: "tostring", kind: "api", insert: "tostring()" },
+      { label: "tonumber", kind: "api", insert: "tonumber()" },
+      { label: "love.load", kind: "fn", insert: "love.load()" },
+      { label: "love.update", kind: "fn", insert: "love.update(dt)" },
+      { label: "love.draw", kind: "fn", insert: "love.draw()" },
+      { label: "love.touchpressed", kind: "fn", insert: "love.touchpressed(id, x, y)" },
+      { label: "love.keypressed", kind: "fn", insert: "love.keypressed(key)" },
+      { label: "love.graphics.setColor", kind: "api", insert: "love.graphics.setColor()" },
+      { label: "love.graphics.setBackgroundColor", kind: "api", insert: "love.graphics.setBackgroundColor()" },
+      { label: "love.graphics.circle", kind: "api", insert: 'love.graphics.circle("fill", x, y, r)' },
+      { label: "love.graphics.rectangle", kind: "api", insert: 'love.graphics.rectangle("fill", x, y, w, h)' },
+      { label: "love.graphics.print", kind: "api", insert: "love.graphics.print()" },
+      { label: "love.graphics.line", kind: "api", insert: "love.graphics.line()" },
+      { label: "love.graphics.getDimensions", kind: "api", insert: "love.graphics.getDimensions()" },
+      { label: "math.sin", kind: "api", insert: "math.sin()" },
+      { label: "math.cos", kind: "api", insert: "math.cos()" },
+      { label: "math.abs", kind: "api", insert: "math.abs()" },
+      { label: "math.floor", kind: "api", insert: "math.floor()" },
+      { label: "math.min", kind: "api", insert: "math.min()" },
+      { label: "math.max", kind: "api", insert: "math.max()" },
+      { label: "table.insert", kind: "api", insert: "table.insert()" },
+      { label: "table.remove", kind: "api", insert: "table.remove()" },
+      { label: "string.format", kind: "api", insert: "string.format()" },
+    ];
+
+    function hideAutocomplete() {
+      acItems = [];
+      acIndex = 0;
+      acReplaceRange = null;
+      acDrag = null;
+      acPopup.classList.remove("open", "dragging");
+    }
+
+    function positionAutocomplete() {
+      if (!acPopup.classList.contains("open")) return;
+      const surfaceH = editorSurface.clientHeight;
+      const surfaceW = editorSurface.clientWidth;
+      if (surfaceH <= 0 || surfaceW <= 0) return;
+      const surfaceRect = editorSurface.getBoundingClientRect();
+      const { line } = getCursorLineInfo();
+      const cl = codeHighlight.children[line - 1];
+      let topRel = surfaceH * 0.42;
+      let bottomRel = topRel + getCurrentLineHeight();
+      if (cl) {
+        const r = cl.getBoundingClientRect();
+        topRel = r.top - surfaceRect.top;
+        bottomRel = r.bottom - surfaceRect.top;
+      }
+      const gap = 6;
+      const margin = 6;
+      const spaceAbove = Math.max(0, topRel - gap - margin);
+      const spaceBelow = Math.max(0, surfaceH - bottomRel - gap - margin);
+      const contentH = Math.max(44, Math.min(210, acPopup.scrollHeight));
+      let placeAbove;
+      if (spaceBelow >= contentH) placeAbove = false;
+      else if (spaceAbove >= contentH) placeAbove = true;
+      else placeAbove = spaceAbove > spaceBelow;
+      const avail = placeAbove ? spaceAbove : spaceBelow;
+      const maxH = Math.max(44, Math.min(210, avail));
+      acPopup.style.maxHeight = maxH + "px";
+      const left = Math.min(Math.max(8, gutterWidthPx + 6), Math.max(8, surfaceW - 150));
+      acPopup.style.left = left + "px";
+      acPopup.style.right = "8px";
+      if (placeAbove) {
+        acPopup.style.top = "auto";
+        acPopup.style.bottom = Math.max(margin, surfaceH - topRel + gap) + "px";
+      } else {
+        acPopup.style.bottom = "auto";
+        acPopup.style.top = Math.max(margin, bottomRel + gap) + "px";
+      }
+    }
+
+    function ensureAcSelectionVisible() {
+      const el = acPopup.children[acIndex];
+      if (!el) return;
+      const top = el.offsetTop;
+      const bottom = top + el.offsetHeight;
+      if (top < acPopup.scrollTop + 3) acPopup.scrollTop = Math.max(0, top - 3);
+      else if (bottom > acPopup.scrollTop + acPopup.clientHeight - 3) acPopup.scrollTop = bottom - acPopup.clientHeight + 3;
+    }
+
+    function acceptAutocomplete(item) {
+      if (!item || !acReplaceRange) return;
+      pushUndo(true);
+      const val = codeInput.value;
+      const before = val.slice(0, acReplaceRange.start);
+      const after = val.slice(acReplaceRange.end);
+      codeInput.value = before + item.insert + after;
+      let cursor = acReplaceRange.start + item.insert.length;
+      if (item.insert.endsWith("()")) cursor -= 1;
+      else if (item.insert.endsWith('("")')) cursor -= 2;
+      codeInput.focus();
+      codeInput.setSelectionRange(cursor, cursor);
+      hideAutocomplete();
+      onCodeChanged();
+    }
+
+    function updateAutocomplete() {
+      if (fileExtLower(state.activeFile) !== "lua" || codeInput.selectionStart !== codeInput.selectionEnd) {
+        hideAutocomplete();
+        return;
+      }
+      const pos = codeInput.selectionStart;
+      const buf = codeInput.value;
+      const m = buf.slice(Math.max(0, pos - 80), pos).match(/([a-zA-Z_][a-zA-Z0-9_.]*)$/);
+      if (!m || m[1].length < 2) { hideAutocomplete(); return; }
+      const prefix = m[1];
+      const lower = prefix.toLowerCase();
+
+      const seen = new Set();
+      const matches = [];
+      for (const s of LUA_SUGGESTIONS) {
+        if (s.label.toLowerCase().startsWith(lower) && s.label !== prefix) {
+          seen.add(s.label);
+          matches.push(s);
+        }
+      }
+      // Also suggest identifiers already defined near the cursor.
+      // Bounded window (±8k chars) keeps typing O(1) on large files.
+      const fromIdx = Math.max(0, buf.lastIndexOf("\n", Math.max(0, pos - 8000)));
+      const toNl = buf.indexOf("\n", Math.min(buf.length, pos + 8000));
+      const chunk = buf.slice(fromIdx, toNl === -1 ? buf.length : toNl);
+      const words = chunk.match(/\b[a-zA-Z_][a-zA-Z0-9_]{2,}\b/g) || [];
+      for (const w of words) {
+        if (!seen.has(w) && w !== prefix && w.toLowerCase().startsWith(lower)) {
+          seen.add(w);
+          matches.push({ label: w, kind: "var", insert: w });
+          if (matches.length >= 10) break;
+        }
+      }
+      if (!matches.length) { hideAutocomplete(); return; }
+      acItems = matches.slice(0, 8);
+      acIndex = 0;
+      acReplaceRange = { start: pos - prefix.length, end: pos };
+
+      const frag = document.createDocumentFragment();
+      acItems.forEach((item, idx) => {
+        const el = document.createElement("div");
+        el.className = "ac-item" + (idx === acIndex ? " selected" : "");
+        el.innerHTML = `<span>${escapeHtml(item.label)}</span><span class="ac-kind ${item.kind}">${item.kind}</span>`;
+        frag.appendChild(el);
+      });
+      acPopup.innerHTML = "";
+      acPopup.appendChild(frag);
+      acPopup.style.maxHeight = "";
+      acPopup.scrollTop = 0;
+      acPopup.classList.add("open");
+      positionAutocomplete();
+    }
+
+    // Tap to accept, drag to scroll suggestions (works even with touch-action: none)
+    acPopup.addEventListener("pointerdown", (e) => {
+      if (!acPopup.classList.contains("open")) return;
+      const item = e.target && e.target.closest ? e.target.closest(".ac-item") : null;
+      acDrag = { id: e.pointerId, y: e.clientY, startTop: acPopup.scrollTop, item, moved: false };
+      e.preventDefault(); // keep keyboard focus on the editor
+      try { acPopup.setPointerCapture(e.pointerId); } catch {}
+    });
+    acPopup.addEventListener("pointermove", (e) => {
+      if (!acDrag || e.pointerId !== acDrag.id) return;
+      const dy = e.clientY - acDrag.y;
+      if (!acDrag.moved && Math.abs(dy) > 4) acDrag.moved = true;
+      if (acDrag.moved) {
+        e.preventDefault();
+        acPopup.scrollTop = acDrag.startTop - dy;
+        acPopup.classList.add("dragging");
+      }
+    });
+    function endAcPointer(e, cancelled) {
+      if (!acDrag || e.pointerId !== acDrag.id) return;
+      const drag = acDrag;
+      acDrag = null;
+      acPopup.classList.remove("dragging");
+      if (!cancelled && !drag.moved && drag.item) {
+        const idx = Array.from(acPopup.children).indexOf(drag.item);
+        if (idx >= 0 && acItems[idx]) acceptAutocomplete(acItems[idx]);
+      }
+    }
+    acPopup.addEventListener("pointerup", (e) => endAcPointer(e, false));
+    acPopup.addEventListener("pointercancel", (e) => endAcPointer(e, true));
+    acPopup.addEventListener("lostpointercapture", (e) => {
+      if (acDrag && acDrag.id === e.pointerId) { acDrag = null; acPopup.classList.remove("dragging"); }
+    });
+    acPopup.addEventListener("wheel", (e) => {
+      if (!acPopup.classList.contains("open")) return;
+      e.preventDefault();
+      acPopup.scrollTop += e.deltaY;
+    }, { passive: false });
+
+    // Line-level editing helpers
+    function getSelectedLineBounds() {
+      const val = codeInput.value;
+      const start = codeInput.selectionStart || 0;
+      const end = codeInput.selectionEnd || 0;
+      const lineStart = val.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+      const nextNl = val.indexOf("\n", end);
+      const lineEnd = nextNl === -1 ? val.length : nextNl;
+      return { val, start, end, lineStart, lineEnd };
+    }
+
+    function indentSelection(outdent = false) {
+      pushUndo(true);
+      const { val, start, end, lineStart, lineEnd } = getSelectedLineBounds();
+      const block = val.slice(lineStart, lineEnd);
+      const lines = block.split("\n");
+      let delta = 0;
+      const updated = lines.map((ln) => {
+        if (outdent) {
+          if (ln.startsWith("  ")) { delta -= 2; return ln.slice(2); }
+          if (ln.startsWith("\t") || ln.startsWith(" ")) { delta -= 1; return ln.slice(1); }
+          return ln;
+        }
+        delta += 2;
+        return "  " + ln;
+      });
+      codeInput.value = val.slice(0, lineStart) + updated.join("\n") + val.slice(lineEnd);
+      const newStart = start === end ? Math.max(lineStart, start + (outdent ? Math.min(0, delta) : 2)) : lineStart;
+      const newEnd = start === end ? newStart : Math.max(lineStart, end + delta);
+      codeInput.focus();
+      codeInput.setSelectionRange(newStart, newEnd);
+      onCodeChanged();
+    }
+
+    function toggleComment() {
+      pushUndo(true);
+      const prefix = fileExtLower(state.activeFile) === "lua" ? "-- " : "// ";
+      const { val, start, end, lineStart, lineEnd } = getSelectedLineBounds();
+      const lines = val.slice(lineStart, lineEnd).split("\n");
+      const allCommented = lines.every((ln) => ln.trimStart().startsWith("--") || ln.trim() === "");
+      const updated = lines.map((ln) => {
+        if (allCommented) return ln.replace(/^(\s*)--\s?/, "$1");
+        return ln.trim() === "" ? ln : prefix + ln;
+      });
+      const next = updated.join("\n");
+      const diff = next.length - (lineEnd - lineStart);
+      codeInput.value = val.slice(0, lineStart) + next + val.slice(lineEnd);
+      codeInput.focus();
+      codeInput.setSelectionRange(Math.max(lineStart, start + (start === end ? diff : 0)), Math.max(lineStart, end + diff));
+      onCodeChanged();
+    }
+
+    function duplicateLine() {
+      pushUndo(true);
+      const { val, start, lineStart, lineEnd } = getSelectedLineBounds();
+      const chunk = val.slice(lineStart, lineEnd);
+      codeInput.value = val.slice(0, lineEnd) + "\n" + chunk + val.slice(lineEnd);
+      const pos = start + chunk.length + 1;
+      codeInput.focus();
+      codeInput.setSelectionRange(pos, pos);
+      onCodeChanged();
+    }
+
+    function deleteLine() {
+      pushUndo(true);
+      const { val, lineStart, lineEnd } = getSelectedLineBounds();
+      const cutStart = lineEnd < val.length ? lineStart : Math.max(0, lineStart - 1);
+      const cutEnd = lineEnd < val.length ? lineEnd + 1 : lineEnd;
+      codeInput.value = val.slice(0, cutStart) + val.slice(cutEnd);
+      codeInput.focus();
+      codeInput.setSelectionRange(cutStart, cutStart);
+      onCodeChanged();
+    }
+
+    function moveLine(dir) {
+      const lines = codeInput.value.split("\n");
+      const { line, col } = getCursorLineInfo();
+      const idx = line - 1;
+      const target = idx + dir;
+      if (target < 0 || target >= lines.length) return;
+      pushUndo(true);
+      const tmp = lines[idx];
+      lines[idx] = lines[target];
+      lines[target] = tmp;
+      codeInput.value = lines.join("\n");
+      let off = 0;
+      for (let i = 0; i < target; i++) off += lines[i].length + 1;
+      const newPos = off + Math.min(col - 1, lines[target].length);
+      codeInput.focus();
+      codeInput.setSelectionRange(newPos, newPos);
+      onCodeChanged();
+    }
+
+    // Input, cursor & mobile keyboard listeners
+    codeInput.addEventListener("beforeinput", (e) => {
+      const force = e.inputType === "insertFromPaste" || e.inputType === "insertLineBreak" || e.inputType === "deleteByCut";
+      pushUndo(force);
+    });
+    codeInput.addEventListener("input", () => {
+      onCodeChanged();
+      updateAutocomplete();
+    });
+    codeInput.addEventListener("click", () => { updateCursorUI(); hideAutocomplete(); });
+    codeInput.addEventListener("keyup", () => {
+      updateCursorUI();
+      ensureCursorVisible();
+    });
+    codeInput.addEventListener("focus", () => {
+      if (window.innerWidth <= 520) appShell.classList.add("typing-mode");
+    });
+    codeInput.addEventListener("blur", () => {
+      setTimeout(() => {
+        if (document.activeElement !== codeInput) {
+          appShell.classList.remove("typing-mode");
+          hideAutocomplete();
+        }
+      }, 120);
+    });
+    document.addEventListener("selectionchange", () => {
+      if (activeView === "code" && document.activeElement === codeInput) {
+        updateCursorUI();
+      }
+    });
+
+    codeInput.addEventListener("keydown", (e) => {
+      // Autocomplete keyboard control
+      if (acItems.length && acPopup.classList.contains("open")) {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          acIndex = (acIndex + 1) % acItems.length;
+          Array.from(acPopup.children).forEach((el, i) => el.classList.toggle("selected", i === acIndex));
+          ensureAcSelectionVisible();
+          return;
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          acIndex = (acIndex - 1 + acItems.length) % acItems.length;
+          Array.from(acPopup.children).forEach((el, i) => el.classList.toggle("selected", i === acIndex));
+          ensureAcSelectionVisible();
+          return;
+        }
+        if (e.key === "Tab" || e.key === "Enter") {
+          e.preventDefault();
+          acceptAutocomplete(acItems[acIndex]);
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          hideAutocomplete();
+          return;
+        }
+      }
+
+      // Shortcuts
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) $("#btn-redo").click();
+        else $("#btn-undo").click();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        $("#btn-redo").click();
+        return;
+      }
+      if (mod && e.key === "/") {
+        e.preventDefault();
+        toggleComment();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        duplicateLine();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "g") {
+        e.preventDefault();
+        openGotoBar();
+        return;
+      }
+      if (e.altKey && e.key === "ArrowUp") {
+        e.preventDefault();
+        moveLine(-1);
+        return;
+      }
+      if (e.altKey && e.key === "ArrowDown") {
+        e.preventDefault();
+        moveLine(1);
+        return;
+      }
+      if (e.key === "Tab") {
+        e.preventDefault();
+        if (e.shiftKey) indentSelection(true);
+        else if (codeInput.selectionStart !== codeInput.selectionEnd) indentSelection(false);
+        else insertToken("  ");
+        return;
+      }
+
+      const start = codeInput.selectionStart;
+      const end = codeInput.selectionEnd;
+      const val = codeInput.value;
+
+      // Smart Backspace: delete matching empty pair
+      const pairs = { "(": ")", "{": "}", "[": "]", '"': '"', "'": "'" };
+      if (e.key === "Backspace" && start === end && start > 0) {
+        if (pairs[val[start - 1]] && val[start] === pairs[val[start - 1]]) {
+          e.preventDefault();
+          pushUndo(true);
+          codeInput.value = val.slice(0, start - 1) + val.slice(start + 1);
+          codeInput.setSelectionRange(start - 1, start - 1);
+          onCodeChanged();
+          return;
+        }
+      }
+
+      // Overtype closing bracket/quote
+      if ((e.key === ")" || e.key === "}" || e.key === "]" || e.key === '"' || e.key === "'") && start === end && val[start] === e.key) {
+        e.preventDefault();
+        codeInput.setSelectionRange(start + 1, start + 1);
+        updateCursorUI();
+        return;
+      }
+
+      // Auto-close or wrap selection
+      if (pairs[e.key]) {
+        e.preventDefault();
+        pushUndo(true);
+        if (start !== end) {
+          const selected = val.slice(start, end);
+          codeInput.value = val.slice(0, start) + e.key + selected + pairs[e.key] + val.slice(end);
+          codeInput.setSelectionRange(start + 1, end + 1);
+        } else {
+          codeInput.value = val.slice(0, start) + e.key + pairs[e.key] + val.slice(start);
+          codeInput.setSelectionRange(start + 1, start + 1);
+        }
+        onCodeChanged();
+        return;
+      }
+
+      // Smart Enter with auto-indent
+      if (e.key === "Enter") {
+        const lineStart = val.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+        const currentLine = val.slice(lineStart, start);
+        const indent = (currentLine.match(/^(\s*)/) || ["", ""])[1];
+        const extra = /\b(then|do|function\s*\(.*\)|repeat|else)\s*$/.test(currentLine) || /[\{\(\[]\s*$/.test(currentLine) ? "  " : "";
+        if (indent || extra) {
+          e.preventDefault();
+          insertToken("\n" + indent + extra);
+        }
+      }
+    });
+
+    codeScroll.addEventListener("scroll", () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        updateHScroll();
+        if (acPopup.classList.contains("open")) positionAutocomplete();
+      });
+    }, { passive: true });
+
+    // Textarea must never scroll internally, otherwise glyphs drift away from the highlight layer.
+    codeInput.addEventListener("scroll", () => {
+      if (codeInput.scrollTop !== 0) codeInput.scrollTop = 0;
+      if (codeInput.scrollLeft !== 0) codeInput.scrollLeft = 0;
+    }, { passive: true });
+
+    // Custom horizontal scrollbar handling
+    function endHScrollDrag() {
+      if (!hscrollDrag) return;
+      hscrollDrag = null;
+      hscroll.classList.remove("dragging");
+    }
+    hscroll.addEventListener("pointerdown", (e) => {
+      if (!hscroll.classList.contains("open")) return;
+      e.preventDefault();
+      const trackRect = hscroll.getBoundingClientRect();
+      const thumbRect = hscrollThumb.getBoundingClientRect();
+      const usable = Math.max(1, trackRect.width - 8 - thumbRect.width);
+      const maxScroll = Math.max(0, codeScroll.scrollWidth - codeScroll.clientWidth);
+      const ratio = maxScroll / usable;
+      if (e.target !== hscrollThumb) {
+        const clickX = e.clientX - trackRect.left - 4;
+        const targetThumbX = Math.max(0, Math.min(usable, clickX - thumbRect.width / 2));
+        codeScroll.scrollLeft = targetThumbX * ratio;
+        updateHScroll();
+      }
+      hscrollDrag = { startX: e.clientX, startScroll: codeScroll.scrollLeft, ratio };
+      hscroll.classList.add("dragging");
+      try { hscroll.setPointerCapture(e.pointerId); } catch {}
+    });
+    hscroll.addEventListener("pointermove", (e) => {
+      if (!hscrollDrag) return;
+      e.preventDefault();
+      codeScroll.scrollLeft = hscrollDrag.startScroll + (e.clientX - hscrollDrag.startX) * hscrollDrag.ratio;
+      updateHScroll();
+    });
+    hscroll.addEventListener("pointerup", endHScrollDrag);
+    hscroll.addEventListener("pointercancel", endHScrollDrag);
+    hscroll.addEventListener("lostpointercapture", endHScrollDrag);
+
+    // Quick token strip: horizontal wheel + edge fades
+    quickTokens.addEventListener("scroll", updateQuickFades, { passive: true });
+    quickTokens.addEventListener("wheel", (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        quickTokens.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    // Clicking a line number jumps to that line
+    gutter.addEventListener("click", (e) => {
+      const gn = e.target && e.target.closest ? e.target.closest(".gn") : null;
+      if (!gn) return;
+      const ln = parseInt(gn.dataset.line || gn.textContent, 10);
+      if (Number.isFinite(ln)) jumpToLine(ln);
+    });
+
+    function insertToken(tok) {
+      pushUndo(true);
+      const start = codeInput.selectionStart;
+      const end = codeInput.selectionEnd;
+      const val = codeInput.value;
+      codeInput.value = val.slice(0, start) + tok + val.slice(end);
+      let cursor = start + tok.length;
+      if (tok === "()" || tok === "{}" || tok === "[]" || tok === '""') cursor = start + 1;
+      else if (tok === "if  then") cursor = start + 3;
+      codeInput.focus();
+      codeInput.setSelectionRange(cursor, cursor);
+      onCodeChanged();
+    }
+
+    // Token chips insert on tap only (a swipe scrolls the strip instead of inserting)
+    document.querySelectorAll(".quick-tokens .qchip[data-tok]").forEach((chip) => {
+      let press = null;
+      chip.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); // keep keyboard focus
+        press = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        try { chip.setPointerCapture(e.pointerId); } catch {}
+      });
+      chip.addEventListener("pointerup", (e) => {
+        if (!press || press.id !== e.pointerId) return;
+        const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+        press = null;
+        if (moved < 8) insertToken(chip.dataset.tok);
+      });
+      chip.addEventListener("pointercancel", () => { press = null; });
+    });
+
+    $("#btn-kb-hide").addEventListener("click", () => {
+      codeInput.blur();
+      appShell.classList.remove("typing-mode");
+    });
+    $("#btn-indent").addEventListener("pointerdown", (e) => { e.preventDefault(); indentSelection(false); });
+    $("#btn-outdent").addEventListener("pointerdown", (e) => { e.preventDefault(); indentSelection(true); });
+    $("#btn-comment").addEventListener("pointerdown", (e) => { e.preventDefault(); toggleComment(); });
+    $("#btn-dup-line").addEventListener("pointerdown", (e) => { e.preventDefault(); duplicateLine(); });
+    $("#btn-del-line").addEventListener("pointerdown", (e) => { e.preventDefault(); deleteLine(); });
+
+    $("#btn-copy-code").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(codeInput.value);
+        showToast("Copied to clipboard");
+      } catch {
+        codeInput.select();
+        showToast("Selected code — copy manually");
+      }
+    });
+
+    $("#btn-save").addEventListener("click", () => {
+      state.buffers[state.activeFile] = codeInput.value;
+      dirtyFiles.delete(state.activeFile);
+      persistWorkspace();
+      updateSaveIndicator();
+      renderTabs();
+      renderFileList();
+      showToast(`Saved ${state.activeFile}`);
+    });
+
+    // Files toolbar actions
+    $("#file-filter").addEventListener("input", renderFileList);
+    $("#btn-toggle-new").addEventListener("click", () => {
+      const bar = $("#new-file-bar");
+      bar.classList.toggle("open");
+      if (bar.classList.contains("open")) $("#new-file-name").focus();
+    });
+    $("#btn-cancel-new").addEventListener("click", () => $("#new-file-bar").classList.remove("open"));
+    $("#btn-create-file").addEventListener("click", () => {
+      let name = ($("#new-file-name").value || "").trim().replace(/^\/+/, "");
+      if (!name) return showToast("Nhập tên file");
+      if (!/\.(lua|json|md|txt)$/.test(name)) name += ".lua";
+      if (state.buffers[name] !== undefined) return showToast("File đã tồn tại");
+      state.buffers[name] = name.endsWith(".json") ? "{\n}\n" : `-- ${name}\n`;
+      $("#new-file-name").value = "";
+      $("#new-file-bar").classList.remove("open");
+      openFile(name);
+      persistWorkspace();
+      switchView("code");
+      showToast(`Created ${name}`);
+    });
+
+    // Export & reset workspace
+    function downloadBlob(filename, text, type = "text/plain;charset=utf-8") {
+      const blob = new Blob([text], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    $("#btn-export-json").addEventListener("click", () => {
+      downloadBlob("pluse-starter-snapshot.json", JSON.stringify({
+        project: "pluse-starter", exportedAt: new Date().toISOString(), files: state.buffers,
+      }, null, 2), "application/json");
+      showToast("Exported JSON snapshot");
+    });
+    $("#btn-export-file").addEventListener("click", () => {
+      downloadBlob(state.activeFile.split("/").pop(), codeInput.value);
+      showToast(`Downloaded ${state.activeFile}`);
+    });
+    $("#btn-reset-workspace").addEventListener("click", () => {
+      openConfirm("Khôi phục template mặc định?", "Mọi thay đổi và file tạo thêm trong localStorage sẽ bị xóa.", () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state.buffers = {};
+        Object.keys(DEFAULT_FILES).forEach((k) => { state.buffers[k] = DEFAULT_FILES[k].code; });
+        state.openTabs = ["main.lua", "src/pluse_math.lua"];
+        dirtyFiles.clear();
+        openFile("main.lua");
+        persistWorkspace();
+        showToast("Đã khôi phục template");
+      });
+    });
+
+    $("#ai-provider-select").value = state.provider;
+    $("#ai-provider-select").addEventListener("change", () => persistWorkspace());
+
+    // Bridge API for Flutter WebView
+    window.__pluseInsert = insertToken;
+    window.__pluseSetDocument = (path, content) => {
+      state.buffers[path] = content;
+      openFile(path);
+    };
+    window.__pluseGetDocument = () => ({ path: state.activeFile, content: codeInput.value });
+
+    // Console logs with level filtering
+    function nowStamp() { return new Date().toTimeString().slice(0, 8); }
+    function renderLogs() {
+      const visible = logFilter === "all" ? logs : logs.filter((l) => l.level === logFilter);
+      logCountEl.textContent = String(visible.length);
+      const frag = document.createDocumentFragment();
+      visible.forEach((entry) => {
+        const row = document.createElement("div");
+        row.className = "log-line";
+        const cls = entry.level === "ok" ? "log-ok" : entry.level === "warn" ? "log-warn" : "log-info";
+        row.innerHTML = `<span class="log-ts">${entry.ts}</span><span class="${cls}">${escapeHtml(entry.msg)}</span>`;
+        frag.appendChild(row);
+      });
+      consoleBox.innerHTML = "";
+      consoleBox.appendChild(frag);
+      consoleBox.scrollTop = consoleBox.scrollHeight;
+    }
+
+    function appendLog(level, msg) {
+      logs.push({ ts: nowStamp(), level, msg });
+      if (logs.length > 50) logs.shift();
+      renderLogs();
+    }
+
+    document.querySelectorAll(".flt-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        logFilter = btn.dataset.flt;
+        document.querySelectorAll(".flt-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderLogs();
+      });
+    });
+
+    $("#console-header").addEventListener("click", (e) => {
+      if (e.target.id === "btn-clear-log" || e.target.classList.contains("flt-btn")) return;
+      const collapsed = consoleDrawer.classList.toggle("collapsed");
+      $("#console-caret").style.transform = collapsed ? "rotate(-90deg)" : "rotate(0deg)";
+      setTimeout(resizeCanvas, 180);
+    });
+
+    $("#btn-clear-log").addEventListener("click", (e) => {
+      e.stopPropagation();
+      logs.length = 0;
+      renderLogs();
+    });
+
+    // Run Loop (ONLY runs when Run tab is active & page visible — major battery/CPU savings!)
+    const canvas = $("#pluse-canvas");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const fpsReadout = $("#fps-readout");
+    const fsFps = $("#fs-fps");
+    const tapReadout = $("#tap-readout");
+    const runStateEl = $("#run-state");
+    const runStateLabel = $("#run-state-label");
+
+    let simConfig = { baseRadius: 26, ringSpeed: 145, primaryColor: "130,170,255", secondaryColor: "199,146,234" };
+    const rings = [];
+    const stars = Array.from({ length: 28 }, (_, i) => ({
+      x: ((i * 37) % 100) / 100,
+      y: ((i * 53) % 100) / 100,
+      r: 0.7 + (i % 3) * 0.45,
+      s: 0.25 + (i % 5) * 0.12,
+    }));
+    let cachedBgGrad = null;
+    let cw = 0, ch = 0;
+    let taps = 0, lastTouch = null, tAccum = 0, lastTs = 0, fpsFrames = 0, fpsTimer = 0;
+
+    function parseSimConfigFromMain() {
+      const src = state.buffers["main.lua"] || "";
+      const spd = src.match(/dt\s*\*\s*(\d+(?:\.\d+)?)/);
+      if (spd) simConfig.ringSpeed = Math.max(40, Math.min(360, parseFloat(spd[1])));
+      const rad = src.match(/local\s+r\s*=\s*(\d+(?:\.\d+)?)/);
+      if (rad) simConfig.baseRadius = Math.max(12, Math.min(60, parseFloat(rad[1]) * 0.78));
+      appendLog("ok", `reloaded main.lua (speed=${simConfig.ringSpeed}, r=${Math.round(simConfig.baseRadius)})`);
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      cw = rect.width; ch = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(cw * dpr));
+      canvas.height = Math.max(1, Math.floor(ch * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cachedBgGrad = ctx.createRadialGradient(cw * 0.5, ch * 0.45, 20, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.72);
+      cachedBgGrad.addColorStop(0, "#14182a");
+      cachedBgGrad.addColorStop(1, "#090b11");
+      drawFrame(0);
+    }
+
+    function drawFrame(dt) {
+      if (cw <= 0 || ch <= 0) return;
+      tAccum += dt;
+      ctx.fillStyle = cachedBgGrad || "#090b11";
+      ctx.fillRect(0, 0, cw, ch);
+
+      for (let i = 0; i < stars.length; i++) {
+        const st = stars[i];
+        const sx = (st.x * cw + tAccum * 4 * st.s) % cw;
+        const sy = st.y * ch;
+        const tw = 0.16 + 0.18 * Math.sin(tAccum * 1.8 * st.s + sx * 0.05);
+        ctx.fillStyle = `rgba(130,170,255,${tw.toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(sx, sy, st.r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      const cx = cw * 0.5, cy = ch * 0.48;
+      ctx.strokeStyle = "rgba(52,60,88,0.35)"; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 88, cy); ctx.lineTo(cx + 88, cy);
+      ctx.moveTo(cx, cy - 88); ctx.lineTo(cx, cy + 88);
+      ctx.stroke();
+
+      const radarR = 54 + (tAccum * 26) % 72;
+      const radarA = Math.max(0, 0.28 * (1 - (radarR - 54) / 72));
+      ctx.beginPath(); ctx.arc(cx, cy, radarR, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(137,221,255,${radarA.toFixed(2)})`; ctx.lineWidth = 1.2; ctx.stroke();
+
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const ring = rings[i];
+        ring.r += dt * simConfig.ringSpeed;
+        ring.a = Math.max(0, ring.a - dt * 0.85);
+        ctx.beginPath(); ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${ring.color},${ring.a.toFixed(2)})`; ctx.lineWidth = 2.2; ctx.stroke();
+        if (ring.a <= 0.02) rings.splice(i, 1);
+      }
+
+      if (lastTouch && lastTouch.a > 0.04) {
+        lastTouch.a = Math.max(0, lastTouch.a - dt * 0.7);
+        ctx.fillStyle = `rgba(169,220,118,${lastTouch.a.toFixed(2)})`;
+        ctx.font = "600 9.5px 'JetBrains Mono', monospace"; ctx.textAlign = "left";
+        ctx.fillText(`(${lastTouch.x},${lastTouch.y})`, lastTouch.x + 8, lastTouch.y - 6);
+      }
+
+      const orbR = (isFullscreenRun ? simConfig.baseRadius + 6 : simConfig.baseRadius) + Math.sin(tAccum * 2.8) * 3.5;
+      const halo = ctx.createRadialGradient(cx, cy, orbR * 0.4, cx, cy, orbR * 2.2);
+      halo.addColorStop(0, "rgba(130,170,255,0.28)"); halo.addColorStop(1, "rgba(130,170,255,0)");
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, orbR * 2.2, 0, Math.PI * 2); ctx.fill();
+
+      const orbGrad = ctx.createRadialGradient(cx - 7, cy - 7, 3, cx, cy, orbR);
+      orbGrad.addColorStop(0, "#b8eaff"); orbGrad.addColorStop(0.55, "#82aaff"); orbGrad.addColorStop(1, "#5c7cfa");
+      ctx.fillStyle = orbGrad; ctx.beginPath(); ctx.arc(cx, cy, orbR, 0, Math.PI * 2); ctx.fill();
+
+      ctx.strokeStyle = "rgba(230,234,255,0.35)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, orbR + 9, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.textAlign = "center"; ctx.fillStyle = "rgba(102,113,151,0.85)";
+      ctx.font = "500 10.5px 'JetBrains Mono', monospace";
+      ctx.fillText("LÖVE 12.x PREVIEW · TAP TO PULSE", cx, ch - 18);
+    }
+
+    function loop(now) {
+      rafId = null;
+      if (activeView !== "run" || document.hidden) return;
+      const rawDt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      if (!isPaused) drawFrame(rawDt);
+
+      fpsFrames++; fpsTimer += rawDt;
+      if (fpsTimer >= 0.5) {
+        const fps = isPaused ? 0 : Math.round(fpsFrames / fpsTimer);
+        fpsReadout.textContent = `${fps} fps`;
+        fsFps.textContent = `${fps} fps`;
+        fpsFrames = 0; fpsTimer = 0;
+      }
+      if (!isPaused) rafId = requestAnimationFrame(loop);
+    }
+
+    function startLoop() {
+      if (rafId !== null || activeView !== "run" || document.hidden || isPaused) return;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function stopLoop() {
+      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stopLoop();
+      else if (activeView === "run") startLoop();
+    });
+
+    function setRunFullscreen(enabled) {
+      isFullscreenRun = enabled;
+      appShell.classList.toggle("run-fullscreen", enabled);
+      runnerFrame.classList.toggle("fullscreen", enabled);
+      $("#mode-windowed").classList.toggle("active", !enabled);
+      $("#mode-fullscreen").classList.toggle("active", enabled);
+      requestAnimationFrame(resizeCanvas);
+    }
+
+    function switchView(viewName) {
+      if (viewName !== "run" && isFullscreenRun) setRunFullscreen(false);
+      activeView = viewName;
+      document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+      $(`#view-${viewName}`).classList.add("active");
+      $(`.nav-btn[data-view="${viewName}"]`).classList.add("active");
+      if (viewName === "run") {
+        parseSimConfigFromMain();
+        requestAnimationFrame(() => { resizeCanvas(); startLoop(); });
+      } else {
+        stopLoop();
+        if (viewName === "code") {
+          syncEditorLayout(true);
+          revealActiveTab();
+          requestAnimationFrame(() => { updateHScroll(); updateQuickFades(); });
+        }
+      }
+    }
+
+    function resetSim() {
+      rings.length = 0; taps = 0; lastTouch = null;
+      tapReadout.textContent = "0 rings";
+      appendLog("info", "simulation reset");
+      drawFrame(0);
+    }
+
+    $("#btn-reload-sim").addEventListener("click", () => { parseSimConfigFromMain(); drawFrame(0); showToast("Reloaded main.lua"); });
+    $("#btn-reset-sim").addEventListener("click", resetSim);
+    $("#fs-reset").addEventListener("click", resetSim);
+    $("#mode-windowed").addEventListener("click", () => setRunFullscreen(false));
+    $("#mode-fullscreen").addEventListener("click", () => setRunFullscreen(true));
+    $("#fs-exit").addEventListener("click", () => setRunFullscreen(false));
+
+    $("#btn-pause-sim").addEventListener("click", () => {
+      isPaused = !isPaused;
+      runStateEl.classList.toggle("paused", isPaused);
+      runStateLabel.textContent = isPaused ? "PAUSED" : "LIVE";
+      fpsReadout.textContent = isPaused ? "0 fps" : "60 fps";
+      $("#icon-pause").innerHTML = isPaused
+        ? `<polygon points="6 4 20 12 6 20 6 4"/>`
+        : `<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>`;
+      appendLog(isPaused ? "warn" : "ok", isPaused ? "paused" : "resumed");
+      if (isPaused) stopLoop(); else startLoop();
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      if (rings.length >= MAX_RINGS) rings.shift();
+      rings.push({ x, y, r: 10, a: 1.0, color: rings.length % 2 === 0 ? simConfig.primaryColor : simConfig.secondaryColor });
+      taps++;
+      lastTouch = { x: Math.round(x), y: Math.round(y), a: 0.9 };
+      tapReadout.textContent = `${taps} ring${taps === 1 ? "" : "s"}`;
+      appendLog("ok", `ring #${taps} (${lastTouch.x}, ${lastTouch.y})`);
+      if (isPaused) drawFrame(0);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (isFullscreenRun) setRunFullscreen(false);
+        else if (acPopup.classList.contains("open")) hideAutocomplete();
+        else if ($("#goto-bar").classList.contains("open")) $("#goto-bar").classList.remove("open");
+        else if ($("#find-bar").classList.contains("open")) $("#find-bar").classList.remove("open");
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        $("#btn-save").click();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && activeView === "code") {
+        e.preventDefault();
+        $("#find-bar").classList.add("open");
+        $("#find-input").focus();
+      }
+    });
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchView(btn.dataset.view)));
+    $("#top-run-btn").addEventListener("click", () => switchView("run"));
+
+    // Keep editor metrics exact across viewport/keyboard/window-size changes
+    let lastScrollW = 0;
+    let lastScrollH = 0;
+    function handleEditorResize() {
+      if (activeView !== "code") return;
+      const w = codeScroll.clientWidth;
+      const h = codeScroll.clientHeight;
+      if (w === lastScrollW && h === lastScrollH) return;
+      lastScrollW = w;
+      lastScrollH = h;
+      // Force=true re-measures wrapped line heights and content width for the new viewport.
+      scheduleEditorSync(true, document.activeElement === codeInput);
+    }
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(handleEditorResize).observe(codeScroll);
+    }
+    window.addEventListener("resize", () => {
+      lastScrollW = 0;
+      lastScrollH = 0;
+      handleEditorResize();
+      if (activeView === "run") resizeCanvas();
+      updateQuickFades();
+      if (acPopup.classList.contains("open")) positionAutocomplete();
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => {
+        lastScrollW = 0;
+        lastScrollH = 0;
+        handleEditorResize();
+        requestAnimationFrame(() => { if (acPopup.classList.contains("open")) positionAutocomplete(); });
+      });
+    }
+    window.addEventListener("pagehide", () => {
+      clearTimeout(persistTimer);
+      persistTimer = null;
+      persistWorkspace();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        clearTimeout(persistTimer);
+        persistTimer = null;
+        persistWorkspace();
+      }
+    });
+
+    // Init
+    appendLog("ok", "lua_lint: 5/5 passed (luajit -bl)");
+    appendLog("warn", "runner: LÖVE native pending CI build");
+    appendLog("info", "simulation idle until Run tab opened");
+    openFile(state.activeFile);
+    persistWorkspace();
+    updateQuickFades();
+    requestAnimationFrame(() => { updateHScroll(); updateQuickFades(); });
+  </script>
+</body>
+</html>

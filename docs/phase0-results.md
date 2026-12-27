@@ -1,0 +1,205 @@
+# Phase 0 — Kết quả & bằng chứng (Love2D Engine · Pluse Studio)
+
+> Cập nhật: 27/12/2026 (UTC+7). Chỉ ghi những gì đã chạy thật; phần chưa kiểm chứng được ghi rõ là **chưa có bằng chứng**.
+
+## Tóm tắt trạng thái
+
+| Hạng mục | Trạng thái | Ghi chú |
+|---|---|---|
+| P0.0 Git repo riêng | **PARTIAL** | Đã `git init -b main` trong thư mục dự án + commit local; chưa có remote/push (chờ đăng nhập GitHub). |
+| P0.1 Môi trường | **PASS (local)** | Có Lua/LuaJIT/Node/Python/git/gh; thiếu Flutter/Dart/Java/Android SDK/love → build qua GitHub Actions. |
+| P0.2 Khung thư mục | **PASS** | `app/`, `editor/`, `native/`, `docs/`, `tools/`, `.github/workflows/`, `.pluse/`. |
+| P0.3 GitHub API (SHA + conflict) | **BLOCKED** | Code & probe dry-run có sẵn; chưa chạy live vì chưa đăng nhập GitHub. |
+| P0.4 Presence + ETag | **BLOCKED** | Chờ token/repo. |
+| P0.5 AI provider | **PARTIAL** | Đã chốt OpenRouter mặc định + BYOK presets; đã viết `OpenAiCompatibleProvider`; catalog công khai 496 model/18 free đã probe; chưa gọi completion thật (chờ API key). |
+| P0.6 GitHub Actions | **BLOCKED** | Workflow `lua-ci.yml` có sẵn; lint/test pass local; chưa push để xem check run. |
+| P0.7 Flutter + LÖVE native | **BLOCKED** | Runner còn mock; chưa nhúng love-android; chờ CI build APK. |
+
+## 1. B1 — Kiểm tra local
+
+### Lệnh đã chạy & kết quả
+
+- `bash tools/check_env.sh`
+- `python3 tools/lua_lint.py native/template tests`
+- `lua tools/run_lua_tests.lua` (Lua 5.1) và `luajit tools/run_lua_tests.lua` (LuaJIT)
+- `node tools/verify_phase0.mjs --dry-run`
+- `node tools/verify_phase0.mjs --models`
+
+## B1 — Kiểm tra local (chạy 2026-12-27)
+
+### Môi trường
+```
+
+-- Available / Missing Tools --
+  [MISSING] flutter   
+  [MISSING] dart      
+  [MISSING] java      
+  [MISSING] javac     
+  [MISSING] gradle    
+  [MISSING] adb       
+  [MISSING] love      
+  [OK]      lua        /data/user/0/ai.antigem/files/usr/bin/lua
+  [OK]      luajit     /data/user/0/ai.antigem/files/usr/bin/luajit
+  [MISSING] luacheck  
+  [MISSING] busted    
+  [OK]      node       /data/user/0/ai.antigem/files/usr/bin/node
+  [OK]      npm        /data/user/0/ai.antigem/files/usr/bin/npm
+  [OK]      pnpm       /data/user/0/ai.antigem/files/usr/bin/pnpm
+  [OK]      python3    /data/user/0/ai.antigem/files/usr/bin/python3
+  [OK]      git        /data/user/0/ai.antigem/files/usr/bin/git
+  [OK]      gh         /data/user/0/ai.antigem/files/usr/bin/gh
+
+-- Versions --
+  Lua 5.1.5  Copyright (C) 1994-2012 Lua.org, PUC-Rio
+  LuaJIT 2.1.1794386141 -- Copyright (C) 2005-2026 Mike Pall. https://luajit.org/
+  node v26.13.1
+  pnpm 12.22.0
+  Python 3.14.10
+  gh version 2.105.0
+
+-- GitHub Auth --
+  You are not logged into any GitHub hosts. To log in, run: gh auth login
+```
+
+### Lua lint
+```
+Lua lint engine: luajit -bl
+PASS native/template/conf.lua
+PASS native/template/main.lua
+PASS native/template/src/pluse_math.lua
+PASS tests/test_pluse_math.lua
+PASS tools/run_lua_tests.lua
+
+Summary: 5 file(s), 0 error(s), 0 warning(s)
+```
+
+### Lua unit tests (Lua 5.1)
+```
+Runtime: Lua 5.1
+PASS tests/test_pluse_math.lua :: clamp handles reversed bounds
+PASS tests/test_pluse_math.lua :: clamp keeps value inside bounds
+PASS tests/test_pluse_math.lua :: distance computes 3-4-5 triangle
+PASS tests/test_pluse_math.lua :: lerp interpolates and clamps t
+PASS tests/test_pluse_math.lua :: step_ring expands and expires
+
+Summary: 5 total, 5 passed, 0 failed
+```
+
+### Lua unit tests (LuaJIT)
+```
+Runtime: LuaJIT 2.1.1794386141
+PASS tests/test_pluse_math.lua :: clamp handles reversed bounds
+PASS tests/test_pluse_math.lua :: clamp keeps value inside bounds
+PASS tests/test_pluse_math.lua :: distance computes 3-4-5 triangle
+PASS tests/test_pluse_math.lua :: lerp interpolates and clamps t
+PASS tests/test_pluse_math.lua :: step_ring expands and expires
+
+Summary: 5 total, 5 passed, 0 failed
+```
+
+### Phase 0 verifier dry-run
+```
+[INFO    ] Phase 0 verifier dry-run — No live GitHub calls executed.
+
+Checks implemented:
+  1. GitHub Auth (/user)
+  2. Contents API create -> update -> stale SHA 409 conflict
+  3. Branch `presence` ETag polling (304 Not Modified)
+  4. AI model catalog (OpenRouter public; GitHub Models retired 2026-07-30)
+
+To run live:
+  GITHUB_TOKEN=<pat> node tools/verify_phase0.mjs --repo <owner>/<repo> --models
+  node tools/verify_phase0.mjs --models   # AI catalog only (no token)
+```
+
+### OpenRouter catalog (public, không cần key)
+```
+[PASS    ] AI catalog (OpenRouter) — 496 models (18 free) — public, no key needed
+[INFO    ] AI chat probe — Set OPENROUTER_API_KEY to test a real completion after provider is chosen
+```
+
+## 2. Editor preview — sửa lỗi & tối ưu hiệu năng (27/12/2026)
+
+### Thay đổi đã làm (trong `editor/index.html`, bundle lại `editor/pluse-studio-preview.html`)
+
+- **Incremental syntax highlighting**: mỗi lần gõ chỉ tokenize lại các dòng có text thay đổi; giữ nguyên DOM node các dòng không đổi (không còn `codeHighlight.innerHTML = html` toàn bộ mỗi phím).
+- **Incremental gutter**: thêm/xóa dòng chỉ thêm/xóa đúng `.gn` tương ứng; có dòng mới thì không rebuild cả cột số.
+- **Bỏ đo layout khi tắt word wrap**: khi wrap OFF, không gọi `getBoundingClientRect` cho từng dòng nữa (CSS `height: var(--code-lh)` lo); khi wrap ON chỉ đo dòng thay đổi (batch đọc trước, ghi sau), đo lại toàn bộ khi bật wrap/resize/đổi file/font.
+- **Không rebuild tab mỗi phím**: `renderTabs()` bỏ qua nếu chữ ký tab/active/dirty không đổi; `updateSaveIndicator` chỉ ghi DOM khi giá trị đổi.
+- **Giảm cấp phát khi tính vị trí con trỏ**: `getCursorLineInfo` đếm `\n` bằng vòng lặp, không `slice + split` cả đoạn trước con trỏ.
+- **Autocomplete có giới hạn**: chỉ quét token trong vùng ±8.000 ký tự quanh con trỏ thay vì regex toàn bộ buffer; phần prefix chỉ cắt tối đa 80 ký tự cuối.
+- **Tính `maxCols` nhanh hơn**: dùng `line.length` + đếm tab thay vì `charCodeAt` từng ký tự.
+- Thêm bộ đếm `window.__plusePerf` (`syncs`, `fullHighlights`, `linesHighlighted`, `gutterRowsAdded`, `gutterRowsRemoved`, `lastSyncMs`) để đo hiệu năng.
+
+### Bằng chứng smoke test DOM (jsdom 31.3.0, node v26.13.1)
+
+Lệnh: `node perf_smoke.js` (chạy trong thư mục tạm ngoài repo, dùng bản `editor/pluse-studio-preview.html` đã bundle — 134.848 bytes, 0 external script).
+
+Kết quả chính (rút gọn JSON thật):
+
+```json
+{
+  "errors": [],
+  "initial": {
+    "inputLines": 50, "highlightLines": 50, "gutterLines": 50,
+    "gutterInlineHeightEmpty": true,
+    "perf": { "syncs": 1, "fullHighlights": 1, "linesHighlighted": 50, "gutterRowsAdded": 49 }
+  },
+  "singleLineEdit": {
+    "fullHighlightsDelta": 0, "linesHighlightedDelta": 1,
+    "sameHeadNodeReused": true, "line10HasCommentToken": true,
+    "lineCounts": [50, 50, 50]
+  },
+  "appendLine": {
+    "fullHighlightsDelta": 0, "gutterRowsAddedDelta": 1,
+    "lineCounts": [51, 51, 51],
+    "lastLineHtml": "<span class=\"tok-kw\">local</span> yy = <span class=\"tok-num\">1</span>"
+  },
+  "deleteLine": {
+    "fullHighlightsDelta": 0, "gutterRowsRemovedDelta": 1,
+    "lineCounts": [50, 50, 50]
+  },
+  "wrapOn": {
+    "wrapClass": true, "fullHighlightsDelta": 1, "gutterHasInlineHeights": true, "gutterLines": 50
+  },
+  "wrapEdit": {
+    "fullHighlightsDelta": 0, "linesHighlightedDelta": 1,
+    "editedRowHeight": "36px", "otherRowHeightUnchanged": "18px"
+  },
+  "wrapOff": { "wrapClass": false, "gutterInlineHeightsCleared": true },
+  "errorState": { "status": "L1: unclosed 'if'", "clErrors": [1], "gnErrors": [1] },
+  "errorCleared": { "clErrors": 0, "gnErrors": 0 },
+  "autocomplete": {
+    "positioned": { "open": true, "top": "auto", "bottom": "38px", "items": 8 },
+    "dragScrollTop": 40, "stillOpen": true
+  },
+  "tabSwitch": {
+    "tabsFound": 2, "fullHighlightsDelta": 1, "lineCounts": [14, 14, 14],
+    "active": { "cl": 1, "gn": 1 }, "clErrors": 0, "gnErrors": 0
+  }
+}
+```
+
+Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); script inline preview giống hệt source; `node --check` OK.
+
+> Lưu ý: jsdom không đo layout/render thật (số liệu `lastSyncMs` trong jsdom không đại diện máy thật). Cần đo lại trên WebView/điện thoại thật khi có APK.
+
+## 3. AI provider — chốt & adapter (27/12/2026)
+
+- **Quyết định:** OpenRouter là provider mặc định + preset BYOK dùng chung 1 adapter OpenAI-compatible: `openrouter`, `gemini`, `openai`, `deepseek`, `groq`, `ollama`, `custom`.
+- **Code:** `app/lib/services/ai/ai_provider.dart`
+  - `OpenAiCompatibleProvider`: `chat()`, `streamChat()` (SSE `data:`/`[DONE]`, usage token), `listModels()` (parse `context_length`, nhận diện `:free`/pricing 0), map lỗi HTTP → `AiProviderException(statusCode, body)`.
+  - `AiPreset` + `AiProviders.openAiCompatible(...)`; key lấy từ callback (sẽ nạp từ `flutter_secure_storage`), không hardcode.
+  - Đã xóa `GitHubModelsProvider` (endpoint retired 30/07/2026).
+- **Chưa kiểm chứng:** chưa compile/analyze được do môi trường không có `dart`/`flutter`; chưa gọi completion thật do chưa có `OPENROUTER_API_KEY` (sẽ chạy khi CI hoặc khi có key).
+
+## 4. Git repo riêng
+
+- Đã `git init -b main` tại thư mục dự án (tách khỏi git root home), thêm `.gitignore` (bỏ `.agents/`, `.antigem/`, build/node_modules...), commit local đầu tiên.
+- **Chưa có:** remote GitHub, push, workflow run (chờ người dùng `gh auth login` hoặc PAT).
+
+## 5. Việc còn chặn / cần làm tiếp
+
+1. **Người dùng đăng nhập GitHub** (`gh auth login` hoặc PAT) → tạo repo private, push, chạy `node tools/verify_phase0.mjs --repo <owner>/<repo> --models`, xem `lua-ci.yml`, tải artifact APK.
+2. **OpenRouter key** → chạy probe chat/stream thật, ghi kết quả vào đây.
+3. **Nhúng LÖVE native thật** (love-android) + build APK qua CI, test trên máy thật; sau đó test editor WebView với bàn phím thật để quyết định thay CodeMirror 6.

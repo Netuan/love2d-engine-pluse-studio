@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "name": "pluse-starter",
+  "description": "Starter LÖVE 12.x portrait game template for Pluse Studio",
+  "engine": {
+    "runtime": "love2d",
+    "version": "12.x",
+    "orientation": "portrait"
+  },
+  "conventions": {
+    "luaTarget": "5.1/luajit",
+    "indentSpaces": 2,
+    "testDir": "tests",
+    "entryFile": "native/template/main.lua",
+    "theme": "tokyo-night"
+  },
+  "github": {
+    "defaultBranch": "main",
+    "presenceBranch": "presence",
+    "presencePollSeconds": 12,
+    "presenceOfflineSeconds": 40
+  },
+  "ai": {
+    "provider": "openrouter",
+    "providerNote": "Decided 2026-12-27: OpenRouter is the default provider; BYOK presets share one OpenAI-compatible adapter. GitHub Models retired 2026-07-30.",
+    "presets": [
+      "openrouter",
+      "gemini",
+      "openai",
+      "deepseek",
+      "groq",
+      "ollama",
+      "custom"
+    ],
+    "dailyQuotaWarningRatio": 0.8,
+    "models": []
+  }
+}

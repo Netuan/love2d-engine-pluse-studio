@@ -1,0 +1,23 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+*.iml
+.idea/
+
+# Node
+node_modules/
+
+# Local secrets / machine-specific config
+.env
+.env.*
+.agents/
+.antigem/
+*.local
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

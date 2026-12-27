@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Love2D Engine · Pluse Studio — Handoff cho Helium</title>
+<style>
+  :root{
+    --bg:#0b1020; --bg2:#121a33; --card:#161f3d; --line:#2a3760;
+    --txt:#e8edff; --muted:#9aa8d0; --acc:#6ea8ff; --acc2:#9b7bff;
+    --ok:#4fd1a1; --warn:#ffc857; --code:#0a0f20;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Noto Sans,Arial,sans-serif;
+    line-height:1.6;font-size:15px}
+  a{color:var(--acc)}
+  .wrap{max-width:980px;margin:0 auto;padding:18px 14px 60px}
+  header.hero{
+    background:radial-gradient(1200px 400px at 10% -20%,rgba(110,168,255,.28),transparent),
+               radial-gradient(900px 380px at 95% 0%,rgba(155,123,255,.25),transparent),
+               var(--bg2);
+    border:1px solid var(--line);border-radius:18px;padding:20px 18px;margin-bottom:14px}
+  .brand{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--acc);font-weight:700}
+  .dot{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));
+    box-shadow:0 0 12px var(--acc)}
+  h1{font-size:24px;line-height:1.25;margin:10px 0 6px}
+  .sub{color:var(--muted);margin:0 0 12px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:12px;padding:4px 9px;border-radius:999px;background:rgba(110,168,255,.12);
+    border:1px solid rgba(110,168,255,.35);color:#cfe0ff;white-space:nowrap}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  button.btn{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--txt);
+    padding:8px 12px;border-radius:10px;font-size:13px;font-weight:600}
+  button.btn.primary{border-color:transparent;background:linear-gradient(135deg,#4d8cff,#8b6bff);color:#fff}
+  button.btn:active{transform:translateY(1px)}
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding:4px;margin:14px 0;
+    background:var(--bg2);border:1px solid var(--line);border-radius:12px}
+  .tabs button{flex:1 0 auto;white-space:nowrap;cursor:pointer;border:0;background:transparent;
+    color:var(--muted);padding:9px 12px;border-radius:9px;font-size:13px;font-weight:600}
+  .tabs button.active{background:var(--card);color:var(--txt);box-shadow:0 1px 0 rgba(255,255,255,.05)}
+  .tab-panel{display:none}
+  .tab-panel.active{display:block}
+  .panel-box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 16px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 13px}
+  .card h3{margin:0 0 6px;font-size:13px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
+  .card p{margin:0;font-size:13px;color:var(--txt)}
+  .card small{color:var(--muted)}
+  .progress{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}
+  .bar{height:9px;background:#0c1330;border-radius:999px;overflow:hidden;margin-top:8px}
+  .bar>span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .2s}
+  .promptbox{position:relative;background:#0a0f20;border:1px dashed #3d4f85;border-radius:14px;padding:14px 14px 12px;margin:12px 0}
+  .promptbox pre{margin:0;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:#dbe6ff}
+  .hint{font-size:12px;color:var(--muted)}
+  .toast{font-size:12px;color:var(--ok);margin-left:6px}
+  .doc h1{font-size:22px}
+  .doc h2{font-size:19px;margin:22px 0 8px;color:#dce7ff;scroll-margin-top:10px}
+  .doc h3{font-size:16px;margin:18px 0 6px;color:#cfe0ff}
+  .doc h4,.doc h5{font-size:14px;margin:14px 0 4px;color:#b9c9f2}
+  .doc h2,.doc h3{border-bottom:1px solid rgba(110,168,255,.14);padding-bottom:5px}
+  .doc p{margin:8px 0}
+  .doc ul.md-list,.doc ol.md-list{margin:8px 0;padding-left:22px}
+  .doc li{margin:4px 0}
+  .doc li.task{list-style:none;margin-left:-20px}
+  .doc li.task label{display:flex;gap:9px;align-items:flex-start;cursor:pointer}
+  .doc li.task input{margin-top:4px;width:16px;height:16px;accent-color:#6ea8ff;flex:0 0 auto}
+  .doc li.task input:checked + span{color:var(--muted);text-decoration:line-through}
+  .doc code{background:var(--code);border:1px solid #223059;padding:1px 5px;border-radius:5px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:#bfe0ff}
+  .doc pre{background:var(--code);border:1px solid #223059;border-radius:12px;padding:12px;overflow-x:auto}
+  .doc pre code{background:transparent;border:0;padding:0;color:#cfe3ff;font-size:12px;line-height:1.55}
+  .doc blockquote{margin:10px 0;padding:8px 12px;border-left:3px solid var(--acc);background:rgba(110,168,255,.08);border-radius:0 10px 10px 0;color:#cfe0ff}
+  .doc hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+  .doc .ref{background:rgba(155,123,255,.14);border:1px solid rgba(155,123,255,.4);
+    border-radius:6px;padding:0 5px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;color:#d9ccff}
+  .table-wrap{overflow-x:auto;margin:10px 0}
+  table{border-collapse:collapse;width:100%;font-size:13px;min-width:420px}
+  th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:rgba(110,168,255,.1);color:#dce7ff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+  .filelist{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .filelist span{background:#0d1430;border:1px solid var(--line);border-radius:9px;padding:5px 9px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#cfe0ff}
+  footer{margin-top:22px;color:var(--muted);font-size:12px;text-align:center}
+  @media print{
+    body{background:#fff;color:#111}
+    .toolbar,.tabs,.toast,footer{display:none!important}
+    .tab-panel{display:block!important}
+    .panel-box,.card,.progress{background:#fff;border-color:#bbb}
+    .promptbox{background:#f5f5f5}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="brand"><span class="dot"></span> Pluse Studio · Handoff package</div>
+    <h1>Love2D Engine · Pluse Studio</h1>
+    <p class="sub">Gói bàn giao context từ AntiGem → <strong>Google Antigravity</strong> · dùng <strong>Gemini Helium</strong> xây nền (Phase 0)</p>
+    <div class="chips">
+      <span class="chip">Native Android + iOS</span>
+      <span class="chip">Flutter + LÖVE native</span>
+      <span class="chip">GitHub-only backend</span>
+      <span class="chip">AI provider + quota/ngày</span>
+      <span class="chip">Teamwork: presence + soft lock</span>
+      <span class="chip">APK / IPA eSign</span>
+    </div>
+    <div class="toolbar">
+      <button class="btn primary" id="btn-copy">📋 Copy prompt cho Helium</button>
+      <button class="btn" id="btn-print">🖨 In / lưu PDF</button>
+      <button class="btn" id="btn-reset">↺ Reset checkbox</button>
+      <span class="toast" id="toast"></span>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="overview" class="active">Bắt đầu nhanh</button>
+    <button data-tab="next">Cho Helium (Phase 0)</button>
+    <button data-tab="plan">Kế hoạch đầy đủ</button>
+    <button data-tab="agents">AGENTS.md</button>
+  </nav>
+
+  <section class="tab-panel active" id="panel-overview">
+    <div class="panel-box">
+      <h2 style="margin-top:0">Trạng thái & quyết định</h2>
+      <div class="cards">
+        <div class="card"><h3>Hiện tại</h3><p>Chưa có code app. Đã có tài liệu bàn giao: <code>AGENTS.md</code>, <code>PLAN.md</code>, <code>NEXT_FOR_HELIUM.md</code>.</p></div>
+        <div class="card"><h3>Thứ tự</h3><p>Phase 0 (spike) → Phase 1 lõi editor + LÖVE → Phase 2 1 trợ lý AI → Phase 3 teamwork → Phase 4 multi-agent.</p></div>
+        <div class="card"><h3>Giới hạn MVP</h3><p>Không chat chữ, không co-edit realtime/CRDT, không App Store. Chỉ presence file-level + soft lock.</p></div>
+        <div class="card"><h3>Chống làm qua loa</h3><p>"Done" do hệ thống verify bằng bằng chứng thật (log/test/exit code); reviewer độc lập; worker không sửa test.</p></div>
+        <div class="card"><h3>Kết nối MCP</h3><p>Server <code>pluse-studio</code> (stdio, Node thuần) ở <code>tools/mcp/pluse_mcp.mjs</code>; config <code>.agents/mcp_config.json</code> (tạo lại bằng <code>python3 tools/install_mcp.py</code>). Tools: <code>pluse_status</code>, <code>pluse_append_evidence</code>, <code>pluse_tick_plan</code>, <code>pluse_run_checks</code>, <code>pluse_get_doc</code>, <code>pluse_rebuild_handoff</code>.</p></div>
+      </div>
+
+      <h2>Prompt dán vào Antigravity (Gemini Helium)</h2>
+      <div class="promptbox"><pre id="prompt-text">Đọc AGENTS.md, PLAN.md và NEXT_FOR_HELIUM.md trong workspace.
+Bạn dùng Gemini Helium để xây nền. Bắt đầu từ P0.0 → P0.1 → P0.2,
+sau đó khởi động sớm P0.7 (Flutter + LÖVE native Android) song song với P0.3–P0.6.
+Mỗi bước phải có bằng chứng thật ghi vào docs/phase0-results.md; tick PLAN.md khi xong.
+Chưa được triển khai multi-agent (Phase 4).</pre></div>
+      <p class="hint">Cách dùng: mở thư mục dự án (hoặc repo GitHub chứa nó) trong Antigravity → chọn model <strong>Gemini Helium</strong> → dán prompt. Antigravity sẽ tự nạp <code>AGENTS.md</code> (always_on), trong đó inline <code>PLAN.md</code> và trỏ tới <code>NEXT_FOR_HELIUM.md</code>.</p>
+
+      <h2>Tiến độ checkbox</h2>
+      <div class="progress">
+        <div id="progress-label">0 / 0 mục đã tick</div>
+        <div class="bar"><span id="progress-bar"></span></div>
+        <p class="hint" style="margin:6px 0 0">Tick trực tiếp trong tab <em>Cho Helium (Phase 0)</em> hoặc <em>Kế hoạch đầy đủ</em>; trạng thái lưu trong trình duyệt (localStorage).</p>
+      </div>
+
+      <h2>File trong gói</h2>
+      <div class="filelist">
+        <span>AGENTS.md</span><span>PLAN.md</span><span>NEXT_FOR_HELIUM.md</span><span>handoff.html</span><span>tools/build_handoff.py</span><span>.agents/mcp_config.json</span><span>tools/mcp/pluse_mcp.mjs</span><span>tools/install_mcp.py</span>
+      </div>
+      <p class="hint">File <code>handoff.html</code> được tạo tự động từ 3 file markdown bằng <code>python3 tools/build_handoff.py</code> — sửa markdown rồi chạy lại để cập nhật.</p>
+    </div>
+  </section>
+
+  <div class="doc">
+<section class="tab-panel" id="panel-next" data-title="Kế hoạch Phase 0 cho Helium"><h2>NEXT_FOR_HELIUM — Kế hoạch tiếp theo cho Gemini Helium</h2>
+<blockquote>Cập nhật 27/12/2026 (sau khi đã có scaffold). Đọc kèm <code>AGENTS.md</code> và <code>PLAN.md</code>. Mục tiêu ngắn hạn: <strong>hoàn tất bằng chứng Phase 0 → chốt sang Phase 1.</strong></blockquote>
+<h3>Trạng thái bàn giao hiện tại</h3>
+<p><strong>Đã có trong workspace</strong> (scaffold có sẵn — rà soát, không viết lại từ đầu):</p>
+<div class="table-wrap"><table><thead><tr><th>---</th><th>---</th><th>---</th></tr></thead><tbody><tr><td>Editor HTML/CSS/JS</td><td><code>editor/index.html</code>, <code>editor/src/editor-bridge.js</code></td><td>Bản preview tự chứa: <code>editor/pluse-studio-preview.html</code> (do <code>tools/bundle_editor.py</code> tạo)</td></tr><tr><td>LÖVE template</td><td><code>native/template/</code></td><td><code>main.lua</code>, <code>conf.lua</code>, <code>src/pluse_math.lua</code> — chưa nhúng runtime native</td></tr><tr><td>Tool &amp; probe</td><td><code>tools/</code></td><td><code>check_env.sh</code>, <code>lua_lint.py</code>, <code>run_lua_tests.lua</code>, <code>verify_phase0.mjs</code>, <code>build_handoff.py</code>, <code>bundle_editor.py</code></td></tr><tr><td>Test Lua</td><td><code>tests/test_pluse_math.lua</code></td><td>lint + test đã pass local (theo ghi chú trong PLAN.md)</td></tr><tr><td>CI workflows</td><td><code>.github/workflows/</code></td><td><code>lua-ci.yml</code>, <code>flutter-android.yml</code>, <code>flutter-ios.yml</code> — chưa push lên GitHub lần nào</td></tr><tr><td>Design &amp; brief</td><td><code>docs/DESIGN_TOKYO_NIGHT.md</code>, <code>.pluse/project.json</code></td><td>Palette Tokyo Night, cấu hình project</td></tr></tbody></table></div>
+<p><strong>Chưa có / đang chặn:</strong></p>
+<ul class="md-list"><li>Chưa đăng nhập GitHub (<code>gh auth status</code> chưa login) → chưa có repo remote, chưa chạy được probe thật P0.3–P0.5, chưa thấy Actions chạy.</li><li>Local vẫn <strong>chưa có</strong> <code>flutter</code>, <code>dart</code>, <code>java</code>, Android SDK, <code>love</code> → phải build APK/IPA qua GitHub Actions CI.</li><li><code>app/lib/features/runner/runner_screen.dart</code> mới là mock UI — <strong>chưa nhúng LÖVE native thật</strong>.</li><li>Đã có <code>docs/phase0-results.md</code> (bằng chứng B1 + editor + AI adapter); chưa có <code>docs/phase0-report.md</code>.</li><li>Đã <code>git init -b main</code> + commit local ở thư mục dự án (có <code>.gitignore</code>); chưa có remote/push.</li></ul>
+<h3>Kết nối MCP — <code>pluse-studio</code> (đã cấu hình)</h3>
+<ul class="md-list"><li><strong>Server:</strong> <code>tools/mcp/pluse_mcp.mjs</code> — Node thuần, stdio, không phụ thuộc gói ngoài, chỉ ghi log ra stderr.</li><li><strong>Config workspace:</strong> <code>.agents/mcp_config.json</code> (tạo bằng <code>python3 tools/install_mcp.py</code>). Trên máy chạy Antigravity khác phải chạy lại lệnh này để đường dẫn tuyệt đối đúng; thêm <code>--global</code> nếu muốn ghi vào <code>~/.gemini/config/mcp_config.json</code>. Cần bật <strong>Workspace Trust</strong> trong Antigravity để nạp MCP workspace.</li><li><strong>Resources:</strong> <code>pluse://status</code> (JSON trạng thái), <code>pluse://plan</code>, <code>pluse://next</code>, <code>pluse://agents</code>, <code>pluse://evidence</code> (docs/phase0-results.md).</li><li><strong>Tools:</strong></li><ul class="md-list"><li><code>pluse_status</code> — trạng thái mới nhất: checkbox PLAN.md, file đã có, toolchain, <code>gh auth</code>, bằng chứng gần nhất. <strong>Gọi đầu mỗi phiên.</strong></li><li><code>pluse_list_docs</code>, <code>pluse_get_doc</code> — đọc tài liệu trong workspace (chặn path traversal).</li><li><code>pluse_append_evidence(title, content)</code> — ghi bằng chứng thật vào <code>docs/phase0-results.md</code> kèm timestamp UTC.</li><li><code>pluse_tick_plan(match, checked)</code> — tick/bỏ tick 1 dòng checkbox trong <code>PLAN.md</code> (match phải duy nhất).</li><li><code>pluse_run_checks</code> — chạy local <code>check_env.sh</code>, <code>lua_lint.py</code>, <code>run_lua_tests.lua</code>, <code>verify_phase0.mjs --dry-run</code> (nếu có).</li><li><code>pluse_rebuild_handoff</code> — dựng lại <code>handoff.html</code> và <code>editor/pluse-studio-preview.html</code>.</li></ul><li><strong>Prompt:</strong> <code>pluse_start_phase0</code> — bắt đầu phiên Phase 0 theo đúng quy trình MCP.</li><li><strong>Quy trình chuẩn:</strong> <code>pluse_status</code> → làm việc → <code>pluse_run_checks</code> → <code>pluse_append_evidence</code> (log thật) → <code>pluse_tick_plan</code>.</li></ul>
+<h3>Nguyên tắc làm việc cho Helium</h3>
+<ol class="md-list"><li>Mỗi phiên đọc <code>AGENTS.md</code> + <code>PLAN.md</code> + file này.</li><li>Mỗi bước xong phải có <strong>bằng chứng thật</strong> (log lệnh, output, ảnh, link workflow) ghi vào <code>docs/phase0-results.md</code>. Không có bằng chứng = chưa xong.</li><li>Không báo hoàn thành khi chưa chạy kiểm chứng; không <code>TODO</code>/stub/hardcode cho pass; không sửa test để pass.</li><li>Không tự đổi kiến trúc/stack, không thêm dịch vụ trả phí, không hardcode token. Token đọc từ env (<code>GITHUB_TOKEN</code>).</li><li>Commit message: <code>[agent] &lt;mô tả&gt;</code>; tick checkbox trong <code>PLAN.md</code> khi thực sự xong.</li><li><strong>Chưa làm multi-agent (Phase 4)</strong> cho tới khi người dùng duyệt.</li></ol>
+<hr>
+<h3>Việc tiếp theo — thứ tự ưu tiên</h3>
+<h4>B1. Rà soát scaffold + kiểm tra local (làm ngay, không cần token)</h4>
+<ul class="md-list"><li>Chạy <code>bash tools/check_env.sh</code> → xác nhận toolchain có/không.</li><li>Chạy <code>node tools/verify_phase0.mjs --dry-run</code> → xem probe chạy được ở chế độ dry-run.</li><li>Chạy lint + test Lua local (<code>python3 tools/lua_lint.py</code>, <code>lua tools/run_lua_tests.lua</code>) → xác nhận pass, ghi log.</li><li>Đọc nhanh <code>app/</code>, <code>editor/</code>, <code>native/</code>, workflows: ghi ra <code>docs/phase0-results.md</code> cái gì là thật, cái gì còn mock.</li><li><strong>Bằng chứng:</strong> output các lệnh trên vào <code>docs/phase0-results.md</code>.</li></ul>
+<h4>B2. Đưa dự án lên GitHub (cần người dùng cấp quyền)</h4>
+<ul class="md-list"><li>~~Init git repo <strong>riêng</strong> ở thư mục dự án (không push thư mục home); thêm <code>.gitignore</code>; commit toàn bộ scaffold.~~ <strong>Đã làm local (27/12/2026)</strong> — còn tạo repo remote + push.</li><li>Khi người dùng đã <code>gh auth login</code> hoặc cung cấp <code>GITHUB_TOKEN</code> (fine-grained PAT cần quyền <strong>Contents: Read and write</strong> + <strong>Workflows: Read and write</strong> để push <code>.github/workflows/</code>, và <strong>Administration: Read and write</strong> nếu tạo repo bằng token; không cần <code>models:read</code> vì GitHub Models đã retired):</li><ul class="md-list"><li>tạo repo private <code>love2d-engine-pluse-studio</code>, push nhánh <code>main</code>.</li><li>không ghi token vào file/commit; không in token ra log.</li></ul><li><strong>Bằng chứng:</strong> URL repo, <code>git log --oneline</code>, trạng thái push.</li></ul>
+<h4>B3. Chạy probe Phase 0 thật (sau khi có token)</h4>
+<ul class="md-list"><li><code>GITHUB_TOKEN=... node tools/verify_phase0.mjs --repo &lt;owner/repo&gt;</code> → kiểm tra Contents API: tạo file, đọc, cập nhật kèm SHA, conflict khi SHA cũ, presence branch + ETag.</li><li><strong>GitHub Models đã retired 30/07/2026</strong> (docs.github.com/github-models) → không probe endpoint cũ. <code>node tools/verify_phase0.mjs --models</code> hiện chỉ kiểm tra catalog công khai của OpenRouter.</li><li><strong>Provider AI đã chốt (27/12/2026): OpenRouter mặc định + BYOK presets</strong>; đã cập nhật <code>app/lib/services/ai/ai_provider.dart</code> (<code>OpenAiCompatibleProvider</code>: chat, streamChat SSE, listModels, lỗi status code). Còn cần API key/OAuth để gọi 1 model thật (streaming, quota/lỗi 401/403/429) và ghi kết quả vào <code>docs/phase0-results.md</code>.</li><li><strong>Bằng chứng:</strong> output probe đã che token.</li></ul>
+<h4>B4. GitHub Actions + build APK</h4>
+<ul class="md-list"><li>Push lên GitHub để <code>lua-ci.yml</code> chạy → xem check xanh; đọc check run qua API.</li><li>Chạy <code>flutter-android.yml</code> → tải artifact APK → cài trên máy Android thật → chụp màn hình UI shell + ghi logcat.</li><li>Ghi link/ID workflow run vào <code>docs/phase0-results.md</code>.</li><li><strong>Bằng chứng:</strong> workflow run xanh + APK cài được trên máy.</li></ul>
+<h4>B5. Nhúng LÖVE native vào Flutter (task khó nhất)</h4>
+<ul class="md-list"><li>Thay <code>runner_screen.dart</code> mock bằng cơ chế mở màn hình game LÖVE native qua MethodChannel/Intent (dùng love-android / prebuilt <code>.so</code>/AAR; ưu tiên kiểm chứng trước, tối ưu sau).</li><li>Game mẫu <code>native/template/main.lua</code> vẽ "Hello Pluse" + touch tạo vòng sóng; chạy được từ nút Run.</li><li>Build APK qua CI, cài máy thật, quay màn hình/chụp ảnh + logcat làm bằng chứng.</li><li>Nếu kẹt &gt; 1 ngày: dừng, ghi rõ điểm kẹt + phương án, báo người dùng.</li><li>iOS: giữ workflow <code>flutter-ios.yml</code>; chưa build trong Phase 0 Android (cần macOS runner + sau này eSign).</li><li><strong>Bằng chứng:</strong> APK cài được, bấm Run hiện game "Hello Pluse", Back về Flutter.</li></ul>
+<h4>B6. Hoàn thiện Phase 0 → xin duyệt Phase 1</h4>
+<ul class="md-list"><li>Viết <code>docs/phase0-report.md</code>: kết quả B1–B5, bằng chứng, rủi ro, đề xuất điều chỉnh <code>PLAN.md</code>.</li><li>Tick checkbox Phase 0 trong <code>PLAN.md</code>; chạy <code>python3 tools/build_handoff.py</code> nếu muốn cập nhật <code>handoff.html</code>.</li><li>Hỏi người dùng duyệt trước khi sang Phase 1 (editor + LÖVE + đồng bộ GitHub thật).</li></ul>
+<hr>
+<h3>Định nghĩa hoàn thành Phase 0</h3>
+<ul class="md-list"><li>Có <code>docs/phase0-results.md</code> + <code>docs/phase0-report.md</code> với bằng chứng thật cho từng mục.</li><li>Repo GitHub private đã push, Actions xanh, APK Flutter + LÖVE cài chạy được trên máy Android thật.</li><li>Có kết luận provider AI thay thế (đề xuất OpenRouter) hoạt động + quota thực tế.</li><li>Người dùng duyệt sang Phase 1.</li></ul>
+<h3>Prompt ngắn để bắt đầu với Helium</h3>
+<pre><code class="lang-text">Đọc AGENTS.md, PLAN.md và NEXT_FOR_HELIUM.md trong workspace.
+Dùng Gemini Helium. Nếu MCP pluse-studio đã kết nối: gọi pluse_status trước,
+rồi làm theo mục &quot;Việc tiếp theo&quot;: bắt đầu B1 (chạy check_env, probe dry-run,
+lint/test Lua local, rà soát scaffold), ghi kết quả bằng pluse_append_evidence.
+Đến B2 thì xin tôi đăng nhập GitHub / cấp token trước khi push hoặc chạy probe thật.
+Mỗi bước phải có bằng chứng thật; chưa làm multi-agent.</code></pre></section>
+<section class="tab-panel" id="panel-plan" data-title="Kế hoạch đầy đủ"><h2>PLAN — Love2D Engine · Pluse Studio</h2>
+<blockquote>Cập nhật: 27/12/2026. Tài liệu kế hoạch dự án (chưa phải code).</blockquote>
+<h3>1. Mục tiêu và các quyết định đã chốt</h3>
+<ul class="md-list"><li><strong>Sản phẩm:</strong> app native <strong>Android + iOS</strong> (không phải web) để viết và chạy game LÖVE/Lua trên điện thoại, tích hợp AI viết code và hệ thống đa agent.</li><li><strong>Stack:</strong> Flutter (Dart) làm vỏ app; nhúng runtime <strong>LÖVE native</strong> (love-android / love-ios, LÖVE 12.x, giấy phép zlib); HTML/CSS/JS chỉ dùng cho editor (CodeMirror 6) và hiển thị nội dung AI.</li><li><strong>Phân phối:</strong> Android cài APK trực tiếp; iOS xuất IPA ký bằng <strong>eSign</strong>. Chưa lên App Store.</li><li><strong>"Server":</strong> dùng <strong>GitHub</strong> thay cho VPS:</li><ul class="md-list"><li>Mỗi project = 1 GitHub repo private (hoặc folder trong repo chung).</li><li>Đọc/ghi file qua GitHub Contents / Git Data API, kèm <code>sha</code> để phát hiện xung đột.</li><li>Đăng nhập bằng GitHub OAuth (device flow) hoặc fine-grained PAT; token lưu trong secure storage.</li><li>Kiểm chứng code bằng <strong>GitHub Actions</strong> (lint + unit test Lua → commit status).</li></ul><li><strong>AI (chốt 27/12/2026 — GitHub Models đã bị khai tử từ 30/07/2026):</strong> không còn dùng GitHub Models. <strong>Đã chốt: OpenRouter là provider mặc định</strong> + <strong>1 adapter OpenAI-compatible</strong> dùng chung cho các preset BYOK (Gemini, OpenAI, DeepSeek, Groq, Ollama, custom URL). OpenRouter có ~500 model (Claude, GPT, Gemini, DeepSeek, Qwen…; nhóm <code>:free</code> giới hạn lượt), đăng nhập bằng OAuth PKCE hoặc API key lưu secure storage. Đã thay <code>GitHubModelsProvider</code> bằng <code>OpenAiCompatibleProvider</code> (chat, streaming SSE, listModels, lỗi có status code) trong <code>app/lib/services/ai/ai_provider.dart</code>; còn chờ key thật để probe trực tiếp.</li><li><strong>Teamwork (MVP):</strong> chỉ <strong>hiển thị người kia đang sửa file nào</strong> (presence theo file) + <strong>soft lock</strong> tránh ghi đè. <strong>Không chat chữ trong app</strong>, <strong>không sửa đồng thời realtime/CRDT</strong>.</li><li><strong>Thứ tự triển khai:</strong> làm code/tool layer + 1 trợ lý AI viết code trước → teamwork → multi-agent.</li></ul>
+<h3>2. Kiến trúc</h3>
+<pre><code>Flutter app (Android / iOS)
+ ├─ Project &amp; file manager  ── GitHub API (Contents/Git Data, SHA, commit)
+ ├─ Editor Lua (WebView CodeMirror 6)
+ ├─ Game runner ── MethodChannel ── LÖVE native (Android .so / iOS framework)
+ ├─ AI Chat + quota panel ── Provider adapter (OpenAI-compatible: OpenRouter / BYOK)
+ ├─ Presence + soft lock ── branch `presence` (poll 10–15s, ETag)
+ └─ Tool layer (list/read/write/patch/run/log/verify) — nền cho AI &amp; agent
+GitHub repo (mỗi project)
+ ├─ nhánh main: code game (main.lua, conf.lua, ...)
+ ├─ nhánh `presence`: presence/&lt;login&gt;.json
+ ├─ .pluse/project.json: Project Brief (mục tiêu, quy ước, cấu trúc)
+ └─ GitHub Actions: lint Lua + unit test → check run</code></pre>
+<h4>Thành phần chính</h4>
+<ol class="md-list"><li><strong>Flutter shell:</strong> quản lý project, cây file, editor, chat AI, quota, cài đặt, màn hình chạy game.</li><li><strong>LÖVE native:</strong> dùng lại mã nguồn love-android / love-ios, không viết lại engine. MVP mở màn hình game native full-screen; sau nâng lên PlatformView để preview trong editor.</li><li><strong>Tool layer:</strong> các hàm thuần <code>list_files</code>, <code>read_file</code>, <code>write_file/patch</code>, <code>run_game</code>, <code>get_logs</code>, <code>verify_task</code>. AI và agent chỉ gọi các hàm này.</li><li><strong>GitHub service:</strong> auth, tạo repo, đọc/ghi file kèm SHA, commit, branch presence, đọc check run của Actions.</li><li><strong>AI service:</strong> provider adapter (OpenAI-compatible) gọi OpenRouter/BYOK, streaming chat, function calling, đếm token/quota theo ngày/model. (GitHub Models đã retired 30/07/2026 — không dùng.)</li></ol>
+<h3>3. Cấu trúc thư mục dự kiến</h3>
+<pre><code>/app                     Flutter app (lib/, android/, ios/)
+  lib/features/          editor, projects, runner, chat, presence, settings
+  lib/services/          github, ai, tools, quota
+/native                  mã nhúng LÖVE (love-android, love-ios) + patch
+/editor                  bundle CodeMirror 6 (HTML/CSS/JS)
+/docs                    tài liệu, PLAN.md
+/tools                   script kiểm tra, build, test</code></pre>
+<h3>4. Lộ trình</h3>
+<h4>Phase 0 — Khảo sát &amp; kiểm chứng</h4>
+<ul class="md-list"><li class="task"><label><input type="checkbox" data-task="t1"><span>Thử GitHub API: OAuth device flow / PAT → tạo repo → ghi file kèm SHA → conflict khi SHA cũ. *(Đã có script <code>tools/verify_phase0.mjs</code>; đang chờ đăng nhập <code>gh auth login</code> hoặc <code>GITHUB_TOKEN</code>)*</span></label></li><li class="task"><label><input type="checkbox" data-task="t2"><span>Thử branch <code>presence</code> + polling ETag giữa 2 tài khoản. *(Đã có code <code>app/lib/services/github/github_service.dart</code> + probe trong <code>tools/verify_phase0.mjs</code>; chờ repo &amp; token)*</span></label></li><li class="task"><label><input type="checkbox" data-task="t3"><span>Chốt + thử AI provider thay GitHub Models (<strong>đã chốt OpenRouter mặc định + BYOK preset</strong>; đã có adapter <code>OpenAiCompatibleProvider</code>; chờ API key/OAuth để gọi thử thật streaming/401/429 và ghi bằng chứng)</span></label></li><li class="task"><label><input type="checkbox" data-task="t4"><span>Thử GitHub Actions: workflow lint + unit test Lua, đọc check run. *(Đã tạo <code>.github/workflows/lua-ci.yml</code>; lint + unit test đã pass local trên LuaJIT 2.1 và Lua 5.1.5, chưa push lên GitHub để xem check run)*</span></label></li><li class="task"><label><input type="checkbox" data-task="t5"><span>Kiểm chứng Flutter + LÖVE native chạy "Hello" trên Android (và iOS qua CI/macOS). *(Chưa có <code>flutter</code>/<code>dart</code>/<code>java</code>/Android SDK/<code>love</code> local; đã tạo template <code>native/template/</code> và workflow CI)*</span></label></li><li class="task"><label><input type="checkbox" data-task="t6"><span>Chốt cách build: cài toolchain local hay build APK/IPA bằng GitHub Actions. *(Đề xuất: GitHub Actions CI — đã chuẩn bị <code>.github/workflows/flutter-android.yml</code> và <code>flutter-ios.yml</code>)*</span></label></li></ul>
+<h4>Ghi nhận tiến độ dựng nền (27/12/2026)</h4>
+<ul class="md-list"><li>Đã kiểm tra môi trường qua <code>tools/check_env.sh</code>: có <code>lua</code> 5.1.5, <code>luajit</code> 2.1, <code>node</code> v26.13.1, <code>pnpm</code> 12.22.0, <code>python3</code> 3.14.10, <code>git</code>, <code>gh</code> 2.105.0 (chưa login). Thiếu <code>flutter</code>, <code>dart</code>, <code>java</code>, <code>javac</code>, <code>gradle</code>, <code>adb</code>, <code>love</code>, <code>luacheck</code>, <code>busted</code>.</li><li>Đã dựng khung thư mục theo kiến trúc: <code>/app</code>, <code>/editor</code>, <code>/native/template</code>, <code>/tests</code>, <code>/tools</code>, <code>/docs</code>, <code>/.pluse</code>, <code>/.github/workflows</code>.</li><li>Đã thiết kế UI màn hình dọc theme <strong>Tokyo Night</strong> (<code>docs/DESIGN_TOKYO_NIGHT.md</code>, <code>app/lib/theme/tokyo_night.dart</code>, <code>editor/styles/tokyo-night.css</code>, bản xem trước tương tác offline <code>editor/index.html</code>).</li><li>Đã kiểm chứng thực tế local: <code>tools/lua_lint.py</code> (5/5 file, 0 lỗi, 0 cảnh báo), <code>tools/run_lua_tests.lua</code> (5/5 pass trên cả LuaJIT và Lua 5.1), <code>editor/src/editor-bridge.js</code> + JS trong <code>editor/index.html</code> pass <code>node --check</code>.</li><li><strong>Chưa kiểm chứng được do thiếu SDK/token:</strong> <code>flutter analyze</code>/build APK/IPA, LÖVE native runner, và các API GitHub live.</li><li><strong>Khai tử GitHub Models (kiểm chứng 27/12/2026):</strong> <code>docs.github.com/github-models</code> + GitHub Changelog 30/07/2026 xác nhận GitHub Models đã retired hoàn toàn (playground, model catalog, inference API, BYOK). Đã bỏ khỏi kế hoạch AI; người dùng đã chốt <strong>OpenRouter mặc định + BYOK presets</strong>.</li><li><strong>Quyết định editor (27/12/2026):</strong> dùng editor prototype hiện tại (<code>editor/index.html</code>, 0 dependency, chạy ngay trong WebView/offline preview) cho MVP; <strong>CodeMirror 6 chỉ thay thế sau khi test bàn phím/IME trên máy Android thật qua APK</strong> (overlay textarea có rủi ro với Gboard/IME). Đã tối ưu hiệu năng prototype: highlight tăng dần theo dòng, gutter tăng dần, bỏ đo layout khi tắt word wrap, quét autocomplete có giới hạn, không rebuild tab mỗi phím; bằng chứng smoke test jsdom ghi trong <code>docs/phase0-results.md</code>.</li><li><strong>GitHub auth (hướng dẫn người dùng):</strong> cần <code>gh auth login</code> (device flow) hoặc fine-grained PAT quyền Contents/Workflows (và Administration nếu tạo repo bằng token) trước khi push/probe thật.</li></ul>
+<h4>Phase 1 — Lõi app (chưa AI)</h4>
+<ul class="md-list"><li class="task"><label><input type="checkbox" data-task="t7"><span>Flutter app: danh sách project, tạo/mở project gắn GitHub repo.</span></label></li><li class="task"><label><input type="checkbox" data-task="t8"><span>Editor Lua (CodeMirror 6), lưu file → commit/push; xử lý conflict bằng diff.</span></label></li><li class="task"><label><input type="checkbox" data-task="t9"><span>Bấm Run → màn hình game LÖVE native, Back trả về Flutter; hiện log/lỗi.</span></label></li><li class="task"><label><input type="checkbox" data-task="t10"><span>Presence file-level + soft lock giữa 2 tài khoản.</span></label></li><li class="task"><label><input type="checkbox" data-task="t11"><span>Tool layer cơ bản (<code>list/read/write/run/log</code>).</span></label></li></ul>
+<h4>Phase 2 — Trợ lý AI đơn</h4>
+<ul class="md-list"><li class="task"><label><input type="checkbox" data-task="t12"><span>Chat AI (1 model mạnh) qua provider đã chốt (OpenRouter/BYOK), streaming.</span></label></li><li class="task"><label><input type="checkbox" data-task="t13"><span>Function calling vào tool layer: đọc/ghi/sửa file, chạy game, đọc log lỗi, tự sửa.</span></label></li><li class="task"><label><input type="checkbox" data-task="t14"><span>Bắt buộc bằng chứng khi báo hoàn thành (tool output/log), trạng thái do hệ thống chấm.</span></label></li><li class="task"><label><input type="checkbox" data-task="t15"><span>Bảng quota token/ngày theo model; cảnh báo khi gần hết.</span></label></li><li class="task"><label><input type="checkbox" data-task="t16"><span><code>verify_task</code>: lint Lua + unit test (local hoặc GitHub Actions).</span></label></li></ul>
+<h4>Phase 3 — Teamwork</h4>
+<ul class="md-list"><li class="task"><label><input type="checkbox" data-task="t17"><span>Mời collaborator GitHub cho repo; trạng thái online/đang sửa file nào.</span></label></li><li class="task"><label><input type="checkbox" data-task="t18"><span>Soft lock file đang được người khác sửa; xử lý conflict khi lưu.</span></label></li><li class="task"><label><input type="checkbox" data-task="t19"><span>Lịch sử revision/rollback (commit + diff); ghi chú task thay cho chat.</span></label></li><li class="task"><label><input type="checkbox" data-task="t20"><span>(Tùy chọn sau) chat chữ dạng file JSONL hoặc GitHub Issues.</span></label></li></ul>
+<h4>Phase 4 — Multi-agent</h4>
+<ul class="md-list"><li class="task"><label><input type="checkbox" data-task="t21"><span>Vai trò: 1 Quản lý (model mạnh) + nhóm (1 kĩ sư trưởng + 2–3 worker model nhỏ) + 1–2 Reviewer độc lập.</span></label></li><li class="task"><label><input type="checkbox" data-task="t22"><span>Task Contract + Project Brief dùng chung; nhóm sở hữu khu vực file cố định.</span></label></li><li class="task"><label><input type="checkbox" data-task="t23"><span>Giao tiếp bằng tin nhắn cấu trúc (<code>QUESTION</code>, <code>RESULT</code>, <code>HANDOFF</code>, <code>BLOCKER</code>), giới hạn lượt.</span></label></li><li class="task"><label><input type="checkbox" data-task="t24"><span>Pipeline chống "làm qua loa": reviewer khác model, test ẩn/khóa không cho worker sửa, tối đa 2 vòng sửa rồi escalate, trust score, khuyến khích báo PARTIAL/BLOCKED.</span></label></li><li class="task"><label><input type="checkbox" data-task="t25"><span>Quota scheduler: hạn mức token/ngày từng model, chừa ~20% cho Quản lý + Reviewer.</span></label></li><li class="task"><label><input type="checkbox" data-task="t26"><span>Task board + log cho người dùng duyệt cuối.</span></label></li></ul>
+<h4>Phase 5 — Mở rộng (tùy chọn)</h4>
+<ul class="md-list"><li class="task"><label><input type="checkbox" data-task="t27"><span>Thêm API/module Lua cho Pluse Engine, import asset, export <code>.love</code>/APK.</span></label></li><li class="task"><label><input type="checkbox" data-task="t28"><span>Preview game trong editor bằng PlatformView.</span></label></li><li class="task"><label><input type="checkbox" data-task="t29"><span>Đồng bộ realtime/CRDT nếu thật sự cần.</span></label></li><li class="task"><label><input type="checkbox" data-task="t30"><span>Chat, thông báo đẩy, nhiều nhóm agent hơn.</span></label></li></ul>
+<h3>5. Cơ chế chống agent làm qua loa</h3>
+<pre><code>PENDING → WORKING → SELF_CHECK → REVIEW ──PASS──► VERIFIED → DONE
+                        ▲           │
+                        └─ REWORK ◄─┘ (tối đa 2 vòng) → ESCALATE</code></pre>
+<ul class="md-list"><li>Task nhỏ, tiêu chí nghiệm thu kiểm chứng được (Definition of Done).</li><li>"Done" do hệ thống chấm dựa trên bằng chứng (log, test, exit code), không tin lời agent.</li><li>Reviewer độc lập đọc diff, đối chiếu từng tiêu chí; bắt TODO/stub/hardcode/happy-path.</li><li>Worker không được ghi vào thư mục test; test ẩn do reviewer/tester chạy.</li><li>Báo <code>PARTIAL</code>/<code>BLOCKED</code> trung thực được ưu tiên hơn "done khống"; tái phạm giảm trust score.</li><li>Người dùng duyệt cuối trên task board; mọi patch có thể rollback.</li></ul>
+<h3>6. Định dạng dữ liệu trên GitHub</h3>
+<ul class="md-list"><li><code>presence/&lt;github-login&gt;.json</code>: <code>{ "file": "src/main.lua", "editing": true, "ts": 1798... }</code>; quá 30–40s không cập nhật → offline.</li><li><code>.pluse/project.json</code>: Project Brief (tên, mục tiêu, quy ước code, cấu trúc thư mục, model/quota).</li><li>Commit message: <code>[&lt;login&gt;] &lt;mô tả&gt;</code> hoặc <code>[agent:&lt;role&gt;] &lt;mô tả&gt;</code>.</li><li>Ghi file luôn kèm <code>sha</code> bản đã đọc; lệch SHA → hiện diff, người dùng chọn tải lại/ghi đè.</li></ul>
+<h3>7. Rủi ro và môi trường</h3>
+<ul class="md-list"><li><strong>Môi trường hiện tại (27/12/2026):</strong> có <code>lua</code>, <code>luajit</code>, <code>node</code>, <code>python3</code>, <code>git</code>, <code>gh</code>; <strong>chưa có</strong> <code>flutter</code>, <code>dart</code>, <code>java</code>, Android SDK, <code>love</code>. Cần cài toolchain local hoặc build qua GitHub Actions (khuyến nghị CI cho APK/IPA).</li><li><strong>iOS:</strong> cần macOS/CI để build IPA; eSign vẫn cần chứng chỉ p12 + provisioning; chứng chỉ dùng chung có thể bị thu hồi.</li><li><strong>iOS không có LuaJIT JIT</strong> → LÖVE chạy interpreter, ổn cho game 2D.</li><li><strong>GitHub không realtime:</strong> presence/chat trễ 10–30s, tốn pin do polling; dùng ETag để tiết kiệm rate limit.</li><li><strong>AI provider:</strong> GitHub Models đã retired 30/07/2026; dùng aggregator/BYOK (OpenRouter, Gemini, OpenCode Zen…). Free tier có rate limit/đổi model; luôn có ít nhất 2 provider dự phòng và không phụ thuộc 1 tài khoản.</li><li><strong>GitHub Actions:</strong> repo private giới hạn phút/tháng; test Lua nhẹ, chạy LÖVE render trong Actions phức tạp (để sau).</li><li><strong>Token:</strong> dùng fine-grained PAT quyền tối thiểu (repo) hoặc OAuth; lưu secure storage, không hardcode. Key AI (OpenRouter/…) cũng lưu secure storage.</li></ul>
+<h3>8. Việc tiếp theo</h3>
+<ol class="md-list"><li>Chốt cách build (toolchain local hay GitHub Actions CI).</li><li>Bắt đầu Phase 0: chốt AI provider thay thế (đề xuất OpenRouter) + GitHub API + LÖVE nhúng.</li><li>Sau khi chốt kết quả Phase 0, bắt tay vào Phase 1.</li></ol></section>
+<section class="tab-panel" id="panel-agents" data-title="AGENTS.md (luật làm việc)"><h2>Love2D Engine · Pluse Studio — AGENTS.md</h2>
+<p>Bạn là coding agent làm việc trong dự án này (ưu tiên <strong>Gemini Helium</strong> để xây nền). Trao đổi với người dùng bằng tiếng Việt, ngắn gọn, thực tế.</p>
+<h3>0. Trạng thái hiện tại (27/12/2026)</h3>
+<ul class="md-list"><li>Đã có tài liệu: <code>PLAN.md</code>, <code>AGENTS.md</code>, <code>NEXT_FOR_HELIUM.md</code>, <code>handoff.html</code> (bản HTML tổng hợp, tạo bằng <code>tools/build_handoff.py</code>).</li><li>Đã có scaffold: <code>app/</code> (Flutter UI shell + services), <code>editor/</code> (HTML/CSS/JS + bản tự chứa <code>editor/pluse-studio-preview.html</code>), <code>native/template/</code> (LÖVE template), <code>tools/</code> (lint/test/probe/build), <code>.github/workflows/</code> (lua-ci, flutter-android, flutter-ios), <code>docs/</code>, <code>.pluse/project.json</code>.</li><li>Chưa có: GitHub repo remote / <code>gh</code> chưa login; <code>docs/phase0-results.md</code>; nhúng LÖVE native thật (runner mới là mock); git repo riêng của dự án.</li><li>Máy AntiGem hiện có: <code>lua</code>, <code>luajit</code>, <code>node</code>, <code>npm</code>, <code>python3</code>, <code>git</code>, <code>gh</code>. <strong>Chưa có</strong>: <code>flutter</code>, <code>dart</code>, <code>java</code>, Android SDK, <code>love</code> → build APK/IPA qua GitHub Actions CI.</li><li>Việc cần làm trước: hoàn tất bằng chứng <strong>Phase 0</strong> (xem <code>NEXT_FOR_HELIUM.md</code> mục "Việc tiếp theo" B1–B6) rồi mới sang Phase 1. <strong>KHÔNG</strong> triển khai Phase 4 multi-agent khi người dùng chưa yêu cầu.</li></ul>
+<h3>1. Mục tiêu &amp; quyết định đã chốt — không tự thay đổi</h3>
+<ul class="md-list"><li><strong>App native Android + iOS</strong>, không phải web app/webview wrapper.</li><li><strong>Stack:</strong> Flutter (Dart) làm vỏ app; nhúng <strong>LÖVE native</strong> (love-android / love-ios, LÖVE 12.x, zlib); editor Lua dùng <strong>CodeMirror 6</strong> trong WebView; HTML/CSS/JS chỉ dùng cho editor và hiển thị nội dung AI.</li><li><strong>"Server" = GitHub</strong>, không VPS:</li><ul class="md-list"><li>Mỗi project = 1 GitHub repo private; đọc/ghi file qua GitHub Contents / Git Data API, luôn gửi kèm <code>sha</code> để phát hiện xung đột.</li><li>Đăng nhập: GitHub OAuth device flow hoặc fine-grained PAT; token lưu secure storage, không hardcode.</li><li>AI: <strong>GitHub Models đã retired 30/07/2026</strong> → không dùng. <strong>Đã chốt (27/12/2026): OpenRouter là provider mặc định</strong> qua 1 adapter OpenAI-compatible (chat, streaming SSE, listModels) + preset BYOK (Gemini/OpenAI/DeepSeek/Groq/Ollama/custom); quota token/ngày theo model; lưu key trong secure storage (<code>app/lib/services/ai/ai_provider.dart</code>: <code>OpenAiCompatibleProvider</code>).</li><li>Kiểm chứng: <strong>GitHub Actions</strong> chạy lint Lua + unit test Lua, đọc kết quả qua check run/commit status.</li></ul><li><strong>Teamwork MVP:</strong> chỉ hiển thị người kia đang sửa file nào (branch <code>presence</code>, <code>presence/&lt;login&gt;.json</code>, poll 10–15s có ETag) + <strong>soft lock</strong> tránh ghi đè. <strong>Không chat chữ trong app</strong>; <strong>không sửa đồng thời realtime/CRDT</strong>.</li><li><strong>Phân phối:</strong> Android cài APK trực tiếp; iOS xuất IPA ký bằng <strong>eSign</strong>; chưa lên App Store.</li><li><strong>Thứ tự:</strong> code/tool layer + 1 trợ lý AI viết code trước → teamwork → multi-agent.</li><li><strong>Chống agent làm qua loa:</strong> "Done" do hệ thống chấm bằng bằng chứng thực tế (log, test, exit code), không tin lời khai; reviewer độc lập; worker không được sửa test; báo <code>PARTIAL</code>/<code>BLOCKED</code> trung thực.</li></ul>
+<h3>2. Kế hoạch đầy đủ (đọc trước khi làm)</h3>
+<p><span class="ref">PLAN.md → PLAN.md</span></p>
+<h3>3. Luật làm việc bắt buộc</h3>
+<ul class="md-list"><li>Nếu MCP <code>pluse-studio</code> đã kết nối: <strong>gọi <code>pluse_status</code> đầu mỗi phiên</strong>, ghi bằng chứng bằng <code>pluse_append_evidence</code>, tick <code>PLAN.md</code> bằng <code>pluse_tick_plan</code> khi đã có bằng chứng, chạy <code>pluse_run_checks</code> để kiểm tra local. Cấu hình ở <code>.agents/mcp_config.json</code> (tạo lại bằng <code>python3 tools/install_mcp.py</code>).</li><li>Trước khi báo hoàn thành: <strong>phải chạy kiểm chứng thật</strong> (lệnh/test/log) và dẫn lại bằng chứng. Không có bằng chứng = chưa xong.</li><li>Không làm qua loa: không để <code>TODO</code>/stub/hàm rỗng/hardcode cho pass test; không sửa test để test pass.</li><li>Task nhỏ, chia bước rõ ràng; cập nhật checkbox trong <code>PLAN.md</code> khi xong; commit message dạng <code>[agent] &lt;mô tả&gt;</code> hoặc <code>[&lt;user&gt;] &lt;mô tả&gt;</code>.</li><li>Không tự thêm dependency lớn, dịch vụ trả phí, hoặc đổi kiến trúc/stack khi chưa hỏi người dùng.</li><li>Không đưa API key/token vào code hay commit.</li><li>Khi chưa chắc về API/dịch vụ (OpenRouter/BYOK, Actions, LÖVE nhúng): kiểm tra thực tế trước, ghi lại kết quả vào <code>PLAN.md</code>.</li><li>Nếu một bước không làm được (thiếu toolchain, thiếu quyền): báo rõ lý do + phương án thay thế, không giả vờ đã xong.</li></ul>
+<h3>4. Việc đầu tiên cho Gemini Helium (Phase 0)</h3>
+<p>Kế hoạch chi tiết từng task P0.0–P0.8 (việc cần làm, bằng chứng, acceptance, thứ tự ưu tiên): <span class="ref">NEXT_FOR_HELIUM.md</span></p>
+<p>Tóm tắt:</p>
+<ol class="md-list"><li>Đọc <code>PLAN.md</code>, kiểm tra môi trường thực tế (<code>flutter</code>, <code>java</code>, Android SDK, <code>love</code>, <code>gh auth status</code>...).</li><li>Chọn cách build và hỏi người dùng nếu cần: <strong>GitHub Actions CI (khuyến nghị)</strong> hay cài toolchain local.</li><li>Tạo khung thư mục: <code>/app</code> (Flutter), <code>/native</code> (LÖVE), <code>/editor</code> (CodeMirror 6), <code>/docs</code>, <code>/tools</code>.</li><li>Làm checklist Phase 0 trong <code>PLAN.md</code> theo thứ tự P0.0 → P0.8 trong <code>NEXT_FOR_HELIUM.md</code>:</li><ul class="md-list"><li>P0.0 khởi tạo git repo riêng; P0.1 môi trường; P0.2 khung thư mục.</li><li>P0.3 GitHub API (SHA + conflict), P0.4 presence + ETag, P0.5 AI provider thay thế (đề xuất OpenRouter) + quota, P0.6 Actions lint/test Lua.</li><li>P0.7 Flutter + LÖVE native chạy "Hello Pluse" trên Android (iOS làm sau qua CI/macOS) — rủi ro nhất, khởi động sớm.</li></ul><li>Ghi kết quả + bằng chứng vào <code>docs/phase0-results.md</code>, cập nhật <code>PLAN.md</code>, rồi mới sang Phase 1.</li></ol></section>
+
+  </div>
+
+  <footer>Love2D Engine · Pluse Studio — gói bàn giao Phase 0 · 27/12/2026 · HTML tự chứa, không cần internet.</footer>
+</div>
+
+<script>
+(function(){
+  var KEY = "pluse_handoff_checks_v1";
+  var store = {};
+  try { store = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch(e) { store = {}; }
+
+  // Tabs
+  var tabs = document.getElementById("tabs");
+  var buttons = tabs.querySelectorAll("button[data-tab]");
+  function showTab(name){
+    buttons.forEach(function(b){ b.classList.toggle("active", b.dataset.tab === name); });
+    var panels = ["overview","next","plan","agents"];
+    panels.forEach(function(id){
+      var el = document.getElementById(id === "overview" ? "panel-overview" : "panel-" + id);
+      if (el) el.classList.toggle("active", id === name);
+    });
+    try { history.replaceState(null, "", "#" + name); } catch(e) {}
+  }
+  buttons.forEach(function(b){ b.addEventListener("click", function(){ showTab(b.dataset.tab); }); });
+  var initial = (location.hash || "#overview").slice(1);
+  if (["overview","next","plan","agents"].indexOf(initial) >= 0) showTab(initial);
+
+  // Checkboxes
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('input[type="checkbox"][data-task]'));
+  boxes.forEach(function(box){
+    if (store[box.dataset.task]) box.checked = true;
+    box.addEventListener("change", function(){
+      if (box.checked) store[box.dataset.task] = 1; else delete store[box.dataset.task];
+      try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e) {}
+      updateProgress();
+    });
+  });
+  function updateProgress(){
+    var total = boxes.length;
+    var done = boxes.filter(function(b){ return b.checked; }).length;
+    document.getElementById("progress-label").textContent = done + " / " + total + " mục đã tick";
+    document.getElementById("progress-bar").style.width = (total ? (done / total * 100) : 0) + "%";
+  }
+  updateProgress();
+
+  // Reset
+  document.getElementById("btn-reset").addEventListener("click", function(){
+    boxes.forEach(function(b){ b.checked = false; });
+    store = {};
+    try { localStorage.setItem(KEY, "{}"); } catch(e) {}
+    updateProgress();
+    flash("Đã reset checkbox");
+  });
+
+  // Copy prompt
+  function flash(msg){
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    clearTimeout(flash._tm);
+    flash._tm = setTimeout(function(){ t.textContent = ""; }, 1800);
+  }
+  function copyPrompt(){
+    var text = document.getElementById("prompt-text").textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ flash("Đã copy prompt"); },
+        function(){ fallbackCopy(text); });
+    } else { fallbackCopy(text); }
+  }
+  function fallbackCopy(text){
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      flash(ok ? "Đã copy prompt" : "Không copy được — hãy bôi đen và copy tay");
+    } catch(e) { flash("Không copy được — hãy bôi đen và copy tay"); }
+  }
+  document.getElementById("btn-copy").addEventListener("click", copyPrompt);
+  document.getElementById("btn-print").addEventListener("click", function(){ window.print(); });
+})();
+</script>
+</body>
+</html>
