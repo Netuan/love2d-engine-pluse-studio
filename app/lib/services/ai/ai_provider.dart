@@ -344,7 +344,7 @@ class OpenAiCompatibleProvider implements AiProvider {
         yield const AiStreamChunk(delta: '', done: true);
         return;
       }
-      final Object? decoded;
+      Object? decoded;
       try {
         decoded = jsonDecode(payload);
       } on FormatException {
