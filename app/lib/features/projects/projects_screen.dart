@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/tokyo_night.dart';
 
 class _FileEntry {
-  const _FileEntry(this.path, this.kind, {this.lockedBy});
+  const _FileEntry(this.path, this.kind) : lockedBy = null;
   final String path;
   final String kind;
   final String? lockedBy;

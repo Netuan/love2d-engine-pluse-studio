@@ -28,6 +28,11 @@ jobs:
           if [ ! -d android ]; then
             flutter create --platforms=android --org studio.pluse .
           fi
+          # flutter create regenerates a default counter test referencing MyApp,
+          # which does not exist in Pluse Studio; drop it so analyze stays clean.
+          if [ -f test/widget_test.dart ] && grep -q "MyApp" test/widget_test.dart; then
+            rm -f test/widget_test.dart
+          fi
       - name: Install Dart dependencies
         working-directory: app
         run: flutter pub get

@@ -1,7 +1,10 @@
-include: package:flutter_lints/flutter_lints.yaml
-
+# Explicit lint rules (no package include, so analyzer stays clean offline).
 linter:
   rules:
-    prefer_const_constructors: true
-    prefer_final_locals: true
     avoid_print: true
+    avoid_unnecessary_containers: true
+    prefer_const_constructors: true
+    prefer_const_literals_to_create_immutables: true
+    prefer_final_locals: true
+    sized_box_for_whitespace: true
+    use_key_in_widget_constructors: true
