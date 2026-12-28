@@ -274,6 +274,23 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
   - CI run 52278159266 **success**; `app-release.apk` **19.71 MB**, bên trong có `refreshCursorNow`, `startCursorWatcher`, `compositionend`, `countTextLines`.
   - **Chưa test lại UI trên máy thật** (chờ cài bản mới).
 
+### 4.5. Gia cố đồng bộ con trỏ/dòng cho WebView Android (28/12/2026)
+
+- **Phản hồi 17:55:** người dùng báo vẫn gặp lỗi cũ, kèm ảnh APK. Trong ảnh, highlight/gutter/status đang ở dòng 34 trùng với caret native (trên dòng 34), nhưng dòng `ring.alpha =` bị tách khỏi `pluse_math.clamp(...)` (thao tác Enter/Backspace khi test) và người dùng vẫn gặp lỗi khi chạm/kéo con trỏ.
+- **Gia cố thêm (`editor/index.html`):**
+  - Poll `refreshCursorNow()` **luôn bật** (60ms) khi đang ở view Code và trang hiển thị — bỏ điều kiện `document.activeElement === codeInput` (WebView có thể báo focus khác), bỏ phụ thuộc sự kiện `focus`; dừng khi ẩn trang.
+  - Phát hiện chỉnh sửa native/IME **không bắn `input`** bằng so sánh `value` (short-circuit theo độ dài) → gọi `onCodeChanged()` để đồng bộ lại gutter/highlight/status.
+  - Thêm refresh trễ sau `touch/pointer/mouse/selection/input/composition/select` (rAF + 70ms + 200ms), bắt cả sự kiện ở document (capture) vì thao tác kéo handle chọn của Android không nổi bọt qua textarea.
+  - Reset `codeInput.scrollTop/scrollLeft = 0` trong mỗi lần poll để caret native không trôi khỏi lớp highlight; gọi refresh sau khi resize/visualViewport đổi (bàn phím ảo).
+  - `syncEditorLayout`/`updateCursorUI` luôn ghi nhớ `lastCursorKey` + `lastKnownValue`.
+- **Dễ xác minh bản cài:** bump `pubspec.yaml` lên `0.1.1+2`, AppBar hiển thị `main · main.lua · v0.1.1`, tab Sync có mục `Pluse Studio v0.1.1 / Editor cursor sync v3`.
+- **Bằng chứng:**
+  - jsdom `cursor_poll_hardening_test.cjs`: **10/10 PASS** — không focus/không event vẫn cập nhật `Ln 25, Col 4` + active dòng 25; sửa giá trị không có `input` (IME) vẫn cập nhật số dòng gutter/highlight/status; `input` bắn khi selection cũ + selection đổi sau đó vẫn hội tụ đúng; reset `scrollTop/scrollLeft` về 0.
+  - `cursor_tap_test.cjs` 7/7 PASS, `line_sync_test.cjs` PASS, `line_invariant_test.cjs` PASS, `embed_test.cjs` 12/12 PASS.
+  - CI run **52283024328 success**; `app-release.apk` **19.71 MB** có `lastKnownValue`, `cursorRefreshTimeout2`, `onCursorMaybeMoved`, `startCursorWatcher`.
+  - Đã tạo GitHub Release **v0.1.1** với APK tải trực tiếp: https://github.com/Netuan/love2d-engine-pluse-studio/releases/download/v0.1.1/pluse-studio-v0.1.1.apk (asset `pluse-studio-v0.1.1.apk`, 20,668,081 bytes).
+  - **Chưa test lại UI trên máy thật**: cần người dùng cài bản v0.1.1 (kiểm tra AppBar hiện `v0.1.1`) và báo lại thao tác cụ thể nếu còn lệch.
+
 ## 5. Việc còn chặn / cần làm tiếp
 
 1. **Cài & test APK debug trên máy thật** (artifact ở GitHub Actions run 52107787998) — kiểm tra UI, editor WebView + bàn phím Gboard thật.
