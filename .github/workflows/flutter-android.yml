@@ -37,6 +37,8 @@ jobs:
           fi
           # webview_flutter 4.10 pulls androidx.webkit 1.14.0, which needs AGP >= 8.1.1.
           sed -i 's/id "com.android.application" version "8.1.0"/id "com.android.application" version "8.2.2"/' android/settings.gradle
+          # Release lint model breaks under Jetifier with byte-buddy (class file 68); all plugins are AndroidX already.
+          sed -i 's/android.enableJetifier=true/android.enableJetifier=false/' android/gradle.properties
       - name: Install Dart dependencies
         working-directory: app
         run: flutter pub get
