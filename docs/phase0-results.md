@@ -252,7 +252,7 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
   - `syncEditorLayout` kiểm tra bất biến `highlight.length === gutter.length === lineCount`; nếu lệch thì rebuild cả hai lớp từ đầu.
   - CSS khoá chiều cao dòng: `.cl`/`.gn` cố định `var(--code-lh)` (18px) khi tắt wrap (bỏ `max-height` khi bật wrap), `box-sizing: border-box`, `text-size-adjust: 100%` để Android WebView không tự phóng chữ làm lệch hàng.
   - `openFile()` đặt con trỏ về đầu file `setSelectionRange(0, 0)` → mở file hiển thị `Ln 1, Col 1` và active dòng 1.
-  - Xoá inline `height` cũ còn sót trên `.gn` khi tắt word-wrap để âm thanh dòng không bị đẩy lệch.
+  - Xoá inline `height` cũ còn sót trên `.gn` khi tắt word-wrap để số dòng không bị đẩy lệch.
 - **Bằng chứng:**
   - jsdom `line_sync_test.cjs`: **11/11 PASS** (active ban đầu dòng 1; gõ thêm 6 dòng chỉ với `input`, không `keyup` → status/gutter/active đúng dòng 56 ngay lập tức; chuyển con trỏ `Ln 45, Col 21` → gutter + highlight + status khớp; xoá về 50 dòng → khớp).
   - jsdom `line_invariant_test.cjs`: **PASS** (chỉ `input` không `keyup`: 56 dòng sau `input` gutter 56/active 51/status `Ln 51, Col 1`, sau rAF highlight 56/active 51; shrink 50 dòng → gutter/active đúng ngay; 2 lần input liên tiếp trước rAF → vẫn khớp; không có lỗi runtime).
