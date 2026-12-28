@@ -239,6 +239,27 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
   - CI run 52269867986 **success**; artifact `pluse-studio-android-release` → `app-release.apk` **19.71 MB**; kiểm tra bên trong APK có `__PLUSE_EMBED__ = true`, CSS `.app-shell.embedded .topbar`, `__pluseOpenFile`.
   - **Chưa test lại trên máy thật** (chờ người dùng cài bản mới).
 
+### 4.3. Sửa lỗi số dòng hiển thị sai so với dòng đang viết (28/12/2026)
+
+- **Ảnh chụp lỗi (Chrome trên máy thật):** gutter chỉ có 30–50 trong khi file đã dài 56 dòng (các dòng `function love.draw()` trở đi không có số); gutter highlight đứng ở dòng 45, status `Ln 45, Col 21` trong khi con trỏ ở dòng 51; `.cl.active` lại nằm ở dòng 51.
+- **Nguyên nhân:**
+  1. `updateActiveClasses()` chỉ dựa vào biến `lastActiveLine` và bỏ qua khi `lastActiveLine === activeLine`; khi highlight/gutter thay đổi số dòng, class `active` cũ bị kẹt (stale) và dòng mới không được tô lại.
+  2. Gutter và status chỉ cập nhật qua `keyup`/`click`/`selectionchange`/rAF; bàn phím ảo Android không phát `keyup` ổn định → số dòng/status đứng ở vị trí cũ. `.gn` thiếu các dòng mới thêm trong khi `.cl` đã có do lệch thời điểm cập nhật hai lớp.
+  3. `openFile()` đặt `codeInput.value` làm con trỏ nhảy về cuối file (Ln 50) dù scroll về đầu.
+- **Đã sửa (`editor/index.html`):**
+  - Lưu tham chiếu phần tử active (`activeClEl`/`activeGnEl`) + quét sạch `.cl.active`/`.gn.active` sót lại trước khi tô dòng hiện tại (`clearActiveClasses`, `updateActiveClasses`).
+  - `updateCursorUI()` chạy ngay trong `onCodeChanged` (mọi `input`, kể cả bàn phím ảo) và cả `compositionend`: tính `countTextLines(codeInput.value)`, đồng bộ ngay gutter (`ensureGutter`) và yêu cầu sync highlight nếu lệch; thêm clamp `selectionStart` trong `getCursorLineInfo`.
+  - `syncEditorLayout` kiểm tra bất biến `highlight.length === gutter.length === lineCount`; nếu lệch thì rebuild cả hai lớp từ đầu.
+  - CSS khoá chiều cao dòng: `.cl`/`.gn` cố định `var(--code-lh)` (18px) khi tắt wrap (bỏ `max-height` khi bật wrap), `box-sizing: border-box`, `text-size-adjust: 100%` để Android WebView không tự phóng chữ làm lệch hàng.
+  - `openFile()` đặt con trỏ về đầu file `setSelectionRange(0, 0)` → mở file hiển thị `Ln 1, Col 1` và active dòng 1.
+  - Xoá inline `height` cũ còn sót trên `.gn` khi tắt word-wrap để âm thanh dòng không bị đẩy lệch.
+- **Bằng chứng:**
+  - jsdom `line_sync_test.cjs`: **11/11 PASS** (active ban đầu dòng 1; gõ thêm 6 dòng chỉ với `input`, không `keyup` → status/gutter/active đúng dòng 56 ngay lập tức; chuyển con trỏ `Ln 45, Col 21` → gutter + highlight + status khớp; xoá về 50 dòng → khớp).
+  - jsdom `line_invariant_test.cjs`: **PASS** (chỉ `input` không `keyup`: 56 dòng sau `input` gutter 56/active 51/status `Ln 51, Col 1`, sau rAF highlight 56/active 51; shrink 50 dòng → gutter/active đúng ngay; 2 lần input liên tiếp trước rAF → vẫn khớp; không có lỗi runtime).
+  - jsdom `embed_test.cjs`: **12/12 PASS** (không hồi quy chế độ embedded).
+  - CI run 52274859685 **success**; artifact `pluse-studio-android-release` → `app-release.apk` **19.71 MB**; kiểm tra trong APK có `countTextLines`, `compositionend`, `clearActiveClasses`, `setSelectionRange(0, 0)`.
+  - **Chưa test lại UI trên máy thật** (chờ cài bản mới).
+
 ## 5. Việc còn chặn / cần làm tiếp
 
 1. **Cài & test APK debug trên máy thật** (artifact ở GitHub Actions run 52107787998) — kiểm tra UI, editor WebView + bàn phím Gboard thật.
