@@ -212,6 +212,15 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
   - Sửa cần thiết đã làm trong CI: xoá `test/widget_test.dart` mặc định của `flutter create` (tham chiếu `MyApp`), nâng AGP sinh tự động `8.1.0 → 8.2.2` vì `webview_flutter 4.10` kéo `androidx.webkit:1.14.0` yêu cầu AGP ≥ 8.1.1.
   - **Chưa test APK trên máy thật** (chưa cài/chạy); runner vẫn là mock, chưa nhúng LÖVE native.
 
+### 4.1. Sửa lỗi APK test máy thật (28/12/2026)
+
+- **Lỗi:** mở tab Code thấy trắng, app lag.
+- **Nguyên nhân trắng:** `pubspec.yaml` khai báo asset `../editor/index.html` (Flutter không đóng gói đường dẫn ra ngoài package) → APK không có `editor/index.html`; WebView `loadFlutterAsset('../editor/index.html')` thất bại. Xác nhận bằng cách liệt kê `assets/flutter_assets/` trong APK cũ: không có file editor nào.
+- **Sửa trắng:** `tools/bundle_editor.py` xuất thêm bản tự chứa `app/assets/editor/index.html` (134,848 bytes, bridge inline); `pubspec.yaml` chỉ khai báo `assets/editor/index.html`; `EditorScreen` dùng `loadFlutterAsset('assets/editor/index.html')`; workflow chạy `python3 tools/bundle_editor.py` trước khi build.
+- **Nguyên nhân lag:** APK debug (JIT, chưa AOT, kèm debug overhead). Chuyển CI sang `flutter build apk --release`.
+- **Sửa CI release:** `android.enableJetifier=false` (release lint model lỗi Jetify `byte-buddy` class version 68).
+- **Bằng chứng:** run 52236486182 `success`; artifact `pluse-studio-android-release` → `app-release.apk` **19.76 MB**, 1 dex, có `assets/flutter_assets/assets/editor/index.html` (134,848 bytes). Chưa test lại trên máy thật.
+
 ## 5. Việc còn chặn / cần làm tiếp
 
 1. **Cài & test APK debug trên máy thật** (artifact ở GitHub Actions run 52107787998) — kiểm tra UI, editor WebView + bàn phím Gboard thật.
