@@ -221,6 +221,24 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
 - **Sửa CI release:** `android.enableJetifier=false` (release lint model lỗi Jetify `byte-buddy` class version 68).
 - **Bằng chứng:** run 52236486182 `success`; artifact `pluse-studio-android-release` → `app-release.apk` **19.76 MB**, 1 dex, có `assets/flutter_assets/assets/editor/index.html` (134,848 bytes). Chưa test lại trên máy thật.
 
+### 4.2. Sửa lỗi UI sau khi test máy thật (28/12/2026)
+
+- **Lỗi quan sát từ ảnh chụp máy thật:**
+  1. Chrome bị lặp: WebView render toàn bộ prototype HTML (topbar `Pluse / pluse-starter`, nút Run, bottom nav Files/Code/...); Flutter bọc thêm AppBar + bottom nav + hàng quick tokens → 2 AppBar, 2 bottom nav, 2 hàng token, chiếm màn hình.
+  2. Bấm tab Files/Code trong HTML làm WebView đổi sang view Files nội bộ (`PLUSE-STARTER · MAIN`, lọc file, +New) trong khi Flutter vẫn ở tab Code → lệch trạng thái.
+  3. Đổi file trong Flutter Files không mở file trong editor; đổi tab trong HTML không cập nhật tiêu đề Flutter (`main · main.lua` vẫn hiện khi tab `pluse_math.lua` active).
+  4. Tab bar bị cắt khi tab active nằm ngoài vùng nhìn thấy; `tabs-scroll` thiếu `min-width: 0`.
+- **Đã sửa:**
+  - `editor/index.html`: thêm chế độ `.embedded` (CSS ẩn `.topbar`, `.bottom-nav`, mọi `.view` trừ `#view-code`; `switchView` bị khóa về `code`); `tabs-scroll { min-width: 0 }`; `openFile` gọi `requestAnimationFrame(revealActiveTab)` để cuộn tab active vào tầm nhìn; expose `window.__pluseOpenFile`; gửi message `{type:"file", payload:{path}}` lên host khi đổi file (bỏ qua lần init đầu).
+  - `editor/src/editor-bridge.js`: thêm `PluseEditor.openFile(path)`.
+  - `tools/bundle_editor.py`: bản preview standalone giữ nguyên full prototype; bản asset Flutter chèn `window.__PLUSE_EMBED__ = true` trước khi load.
+  - `app/lib/features/editor/editor_screen.dart`: bỏ hẳn hàng quick tokens Flutter (dùng quick bar của HTML), thêm `JavaScriptChannel('PluseHost')`, đồng bộ 2 chiều `activeFile` Flutter ↔ HTML (`onActiveFileChanged`, `didUpdateWidget`, `onPageFinished`).
+  - `app/lib/app.dart`: `_onEditorFileChanged` cập nhật `_activeFile` khi HTML đổi tab.
+- **Bằng chứng:**
+  - jsdom smoke test trên `app/assets/editor/index.html`: PASS 12/12 kiểm tra (embedded class, ẩn topbar/bottom-nav/files view, giữ quick-bar, `__pluseOpenFile('src/pluse_math.lua')` đổi code + active tab + notify host, `switchView("run")` bị ép về code, preview standalone không embedded); lỗi canvas chỉ do jsdom thiếu canvas package.
+  - CI run 52269867986 **success**; artifact `pluse-studio-android-release` → `app-release.apk` **19.71 MB**; kiểm tra bên trong APK có `__PLUSE_EMBED__ = true`, CSS `.app-shell.embedded .topbar`, `__pluseOpenFile`.
+  - **Chưa test lại trên máy thật** (chờ người dùng cài bản mới).
+
 ## 5. Việc còn chặn / cần làm tiếp
 
 1. **Cài & test APK debug trên máy thật** (artifact ở GitHub Actions run 52107787998) — kiểm tra UI, editor WebView + bàn phím Gboard thật.
