@@ -1113,6 +1113,10 @@ return {
     let lastActiveLine = -1;
     let activeClEl = null;
     let activeGnEl = null;
+    let lastCursorKey = "";
+    let cursorPollTimer = 0;
+    let cursorRefreshRaf = 0;
+    let cursorRefreshTimeout = 0;
     let errorLine = -1;
     let rafId = null;
     let renderScheduled = false;
@@ -1405,6 +1409,50 @@ return {
       if (gutter.children.length !== lineCount) ensureGutter(lineCount);
       if (codeHighlight.children.length !== lineCount) scheduleEditorSync(true, false);
       updateActiveClasses(line);
+      lastCursorKey = `${codeInput.selectionStart || 0}:${codeInput.selectionEnd || 0}:${codeInput.value.length}`;
+    }
+
+    function currentCursorKey() {
+      return `${codeInput.selectionStart || 0}:${codeInput.selectionEnd || 0}:${codeInput.value.length}`;
+    }
+
+    // Android WebView moves the native caret on tap/touch, but the matching
+    // click/selectionchange events can fire before selectionStart is updated
+    // (or not fire at all). Poll cheaply while focused + refresh after touch
+    // so the highlighted line/status always follow the line being edited.
+    function refreshCursorNow() {
+      if (activeView !== "code" || document.activeElement !== codeInput) return;
+      if (currentCursorKey() === lastCursorKey) return;
+      updateCursorUI();
+      ensureCursorVisible();
+    }
+
+    function scheduleCursorRefresh() {
+      if (cursorRefreshRaf) cancelAnimationFrame(cursorRefreshRaf);
+      cursorRefreshRaf = requestAnimationFrame(() => {
+        cursorRefreshRaf = 0;
+        refreshCursorNow();
+      });
+      clearTimeout(cursorRefreshTimeout);
+      cursorRefreshTimeout = setTimeout(refreshCursorNow, 70);
+    }
+
+    function startCursorWatcher() {
+      if (!cursorPollTimer) cursorPollTimer = setInterval(refreshCursorNow, 80);
+      scheduleCursorRefresh();
+    }
+
+    function stopCursorWatcher() {
+      if (cursorPollTimer) {
+        clearInterval(cursorPollTimer);
+        cursorPollTimer = 0;
+      }
+      if (cursorRefreshRaf) {
+        cancelAnimationFrame(cursorRefreshRaf);
+        cursorRefreshRaf = 0;
+      }
+      clearTimeout(cursorRefreshTimeout);
+      lastCursorKey = "";
     }
 
     // Incremental gutter: only add/remove rows that actually changed (Enter/Delete = O(1) DOM).
@@ -2405,25 +2453,31 @@ return {
       updateCursorUI();
       scheduleEditorSync(false, true);
     });
-    codeInput.addEventListener("click", () => { updateCursorUI(); hideAutocomplete(); });
+    codeInput.addEventListener("click", () => { updateCursorUI(); hideAutocomplete(); scheduleCursorRefresh(); });
+    codeInput.addEventListener("touchend", scheduleCursorRefresh, { passive: true });
+    codeInput.addEventListener("pointerup", scheduleCursorRefresh, { passive: true });
+    codeInput.addEventListener("mouseup", scheduleCursorRefresh, { passive: true });
     codeInput.addEventListener("keyup", () => {
       updateCursorUI();
       ensureCursorVisible();
     });
     codeInput.addEventListener("focus", () => {
       if (window.innerWidth <= 520) appShell.classList.add("typing-mode");
+      startCursorWatcher();
     });
     codeInput.addEventListener("blur", () => {
       setTimeout(() => {
         if (document.activeElement !== codeInput) {
           appShell.classList.remove("typing-mode");
           hideAutocomplete();
+          stopCursorWatcher();
         }
       }, 120);
     });
     document.addEventListener("selectionchange", () => {
       if (activeView === "code" && document.activeElement === codeInput) {
         updateCursorUI();
+        scheduleCursorRefresh();
       }
     });
 
