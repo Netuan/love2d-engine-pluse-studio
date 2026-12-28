@@ -1155,9 +1155,11 @@ return {
     let activeClEl = null;
     let activeGnEl = null;
     let lastCursorKey = "";
+    let lastKnownValue = null;
     let cursorPollTimer = 0;
     let cursorRefreshRaf = 0;
     let cursorRefreshTimeout = 0;
+    let cursorRefreshTimeout2 = 0;
     let errorLine = -1;
     let rafId = null;
     let renderScheduled = false;
@@ -1450,25 +1452,41 @@ return {
       if (gutter.children.length !== lineCount) ensureGutter(lineCount);
       if (codeHighlight.children.length !== lineCount) scheduleEditorSync(true, false);
       updateActiveClasses(line);
-      lastCursorKey = `${codeInput.selectionStart || 0}:${codeInput.selectionEnd || 0}:${codeInput.value.length}`;
+      rememberCursorSnapshot();
     }
 
     function currentCursorKey() {
       return `${codeInput.selectionStart || 0}:${codeInput.selectionEnd || 0}:${codeInput.value.length}`;
     }
 
-    // Android WebView moves the native caret on tap/touch, but the matching
-    // click/selectionchange events can fire before selectionStart is updated
-    // (or not fire at all). Poll cheaply while focused + refresh after touch
-    // so the highlighted line/status always follow the line being edited.
+    function rememberCursorSnapshot() {
+      lastCursorKey = currentCursorKey();
+      lastKnownValue = codeInput.value;
+    }
+
+    // Android WebView moves the native caret/selection handles without always
+    // firing input/click/selectionchange, and those events can also fire BEFORE
+    // selectionStart has been updated (or never fire at all for IME/Enter).
+    // So: poll cheaply while the Code view is visible, refresh deferred after
+    // every touch/selection/input event, and reset the textarea's internal
+    // scroll so the native caret can never visually drift from the overlay.
     function refreshCursorNow() {
-      if (activeView !== "code" || document.activeElement !== codeInput) return;
+      if (activeView !== "code" || document.hidden) return;
+      if (codeInput.scrollTop !== 0) codeInput.scrollTop = 0;
+      if (codeInput.scrollLeft !== 0) codeInput.scrollLeft = 0;
+      if (lastKnownValue !== null && (codeInput.value.length !== lastKnownValue.length || codeInput.value !== lastKnownValue)) {
+        // Native/IME edit that never delivered an input event.
+        lastKnownValue = codeInput.value;
+        onCodeChanged();
+        return;
+      }
       if (currentCursorKey() === lastCursorKey) return;
       updateCursorUI();
       ensureCursorVisible();
     }
 
     function scheduleCursorRefresh() {
+      if (activeView !== "code") return;
       if (cursorRefreshRaf) cancelAnimationFrame(cursorRefreshRaf);
       cursorRefreshRaf = requestAnimationFrame(() => {
         cursorRefreshRaf = 0;
@@ -1476,10 +1494,14 @@ return {
       });
       clearTimeout(cursorRefreshTimeout);
       cursorRefreshTimeout = setTimeout(refreshCursorNow, 70);
+      // Android IME/selection handles sometimes commit the new selection a bit
+      // later, after touch-up; one more delayed check makes that converge.
+      clearTimeout(cursorRefreshTimeout2);
+      cursorRefreshTimeout2 = setTimeout(refreshCursorNow, 200);
     }
 
     function startCursorWatcher() {
-      if (!cursorPollTimer) cursorPollTimer = setInterval(refreshCursorNow, 80);
+      if (!cursorPollTimer) cursorPollTimer = setInterval(refreshCursorNow, 60);
       scheduleCursorRefresh();
     }
 
@@ -1493,6 +1515,7 @@ return {
         cursorRefreshRaf = 0;
       }
       clearTimeout(cursorRefreshTimeout);
+      clearTimeout(cursorRefreshTimeout2);
       lastCursorKey = "";
     }
 
@@ -1750,6 +1773,7 @@ return {
       updateQuickFades();
       if (revealCursor) ensureCursorVisible();
       if (acPopup.classList.contains("open")) positionAutocomplete();
+      rememberCursorSnapshot();
       const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
       perfStats.lastSyncMs = t1 - t0;
     }
@@ -2486,21 +2510,35 @@ return {
       const force = e.inputType === "insertFromPaste" || e.inputType === "insertLineBreak" || e.inputType === "deleteByCut";
       pushUndo(force);
     });
+    function onCursorMaybeMoved() {
+      if (activeView !== "code") return;
+      scheduleCursorRefresh();
+    }
+
     codeInput.addEventListener("input", () => {
       onCodeChanged();
       updateAutocomplete();
+      scheduleCursorRefresh();
     });
+    codeInput.addEventListener("compositionstart", onCursorMaybeMoved);
+    codeInput.addEventListener("compositionupdate", onCursorMaybeMoved);
     codeInput.addEventListener("compositionend", () => {
       updateCursorUI();
       scheduleEditorSync(false, true);
+      scheduleCursorRefresh();
     });
+    codeInput.addEventListener("select", onCursorMaybeMoved);
+    codeInput.addEventListener("selectionchange", onCursorMaybeMoved);
     codeInput.addEventListener("click", () => { updateCursorUI(); hideAutocomplete(); scheduleCursorRefresh(); });
     codeInput.addEventListener("touchend", scheduleCursorRefresh, { passive: true });
+    codeInput.addEventListener("touchcancel", scheduleCursorRefresh, { passive: true });
     codeInput.addEventListener("pointerup", scheduleCursorRefresh, { passive: true });
+    codeInput.addEventListener("pointercancel", scheduleCursorRefresh, { passive: true });
     codeInput.addEventListener("mouseup", scheduleCursorRefresh, { passive: true });
     codeInput.addEventListener("keyup", () => {
       updateCursorUI();
       ensureCursorVisible();
+      scheduleCursorRefresh();
     });
     codeInput.addEventListener("focus", () => {
       if (window.innerWidth <= 520) appShell.classList.add("typing-mode");
@@ -2511,15 +2549,17 @@ return {
         if (document.activeElement !== codeInput) {
           appShell.classList.remove("typing-mode");
           hideAutocomplete();
-          stopCursorWatcher();
         }
       }, 120);
     });
     document.addEventListener("selectionchange", () => {
-      if (activeView === "code" && document.activeElement === codeInput) {
-        updateCursorUI();
-        scheduleCursorRefresh();
-      }
+      if (activeView === "code" && document.activeElement === codeInput) updateCursorUI();
+      onCursorMaybeMoved();
+    });
+    // Selection-handle drags are native UI and may not bubble touchend/pointerup
+    // through the textarea; capture them on the document as well.
+    ["touchend", "touchcancel", "pointerup", "pointercancel", "mouseup"].forEach((evt) => {
+      document.addEventListener(evt, onCursorMaybeMoved, { capture: true, passive: true });
     });
 
     codeInput.addEventListener("keydown", (e) => {
@@ -3055,6 +3095,7 @@ return {
         if (viewName === "code") {
           syncEditorLayout(true);
           revealActiveTab();
+          scheduleCursorRefresh();
           requestAnimationFrame(() => { updateHScroll(); updateQuickFades(); });
         }
       }
@@ -3131,6 +3172,7 @@ return {
       lastScrollH = h;
       // Force=true re-measures wrapped line heights and content width for the new viewport.
       scheduleEditorSync(true, document.activeElement === codeInput);
+      scheduleCursorRefresh();
     }
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(handleEditorResize).observe(codeScroll);
@@ -3155,12 +3197,16 @@ return {
       clearTimeout(persistTimer);
       persistTimer = null;
       persistWorkspace();
+      stopCursorWatcher();
     });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         clearTimeout(persistTimer);
         persistTimer = null;
         persistWorkspace();
+        stopCursorWatcher();
+      } else if (activeView === "code") {
+        startCursorWatcher();
       }
     });
 
@@ -3172,6 +3218,7 @@ return {
     suppressHostFileNotify = false;
     persistWorkspace();
     updateQuickFades();
+    startCursorWatcher();
     requestAnimationFrame(() => { updateHScroll(); updateQuickFades(); });
   </script>
 </body>
