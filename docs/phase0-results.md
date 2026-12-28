@@ -291,6 +291,24 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
   - Đã tạo GitHub Release **v0.1.1** với APK tải trực tiếp: https://github.com/Netuan/love2d-engine-pluse-studio/releases/download/v0.1.1/pluse-studio-v0.1.1.apk (asset `pluse-studio-v0.1.1.apk`, 20,668,081 bytes).
   - **Chưa test lại UI trên máy thật**: cần người dùng cài bản v0.1.1 (kiểm tra AppBar hiện `v0.1.1`) và báo lại thao tác cụ thể nếu còn lệch.
 
+### 4.6. Rebuild editor từ đầu trên CodeMirror 6 (28/12/2026)
+
+- **Yêu cầu người dùng:** sau v0.1.1, lỗi caret/highlight/gutter/status lệch dòng vẫn còn trên máy thật → yêu cầu "build phần đấy lại từ đầu và đảm bảo không có sai sót".
+- **Nguyên nhân kiến trúc cũ:** editor cũ dùng `<textarea>` trong suốt + lớp HTML highlight + gutter tự vẽ, phải đồng bộ bằng poll/sự kiện; WebView Android có thể cập nhật caret native trước/sau sự kiện nên gutter/active-line/status dễ kẹt dòng cũ.
+- **Cách làm mới:** thay toàn bộ bằng **CodeMirror 6** (offline bundle, không gọi mạng):
+  - `editor/src/pluse-codemirror.js`: controller `PluseCM` bọc `EditorView`/`EditorState`; theme Tokyo Night dùng CSS vars (`--code-fs`, `--code-lh`, `--code-pad-*`); syntax highlight Lua/JSON/Markdown; `lineNumbers`, `highlightActiveLine`, `highlightActiveLineGutter`; error line bằng `StateField` + `Decoration.line` + `GutterMarker` (tự xoá khi sửa); keymap riêng (Tab/Shift-Tab, Enter smart-indent, Backspace cặp ngoặc, Ctrl/Cmd-/ comment, Ctrl/Cmd-D nhân dòng, Alt-↑/↓ di chuyển dòng, Ctrl/Cmd-G goto) + smart pair/overtype bỏ qua IME (`isComposing`/keyCode 229).
+  - `editor/index.html`: DOM cũ (`.code-scroll`, `.gutter`, `.code-highlight`, `.code-input`, `.cl`, `.hscroll`, poll `refreshCursorNow`/`startCursorWatcher`) bị xoá; chỉ còn `#cm-host`; `openFile` gọi `cm.openDocument`, status/cursor lấy từ `cm.getCursorInfo()`, active-line/gutter/caret do CM tự vẽ; undo/redo, find/replace, goto, autocomplete, quick tokens, check Lua, word wrap, font A-/A+ đều đi qua CM; cache state theo file, ngăn cách, reset về `Ln 1, Col 1` khi mở file.
+  - `editor/vendor/pluse-codemirror.js`: bundle esbuild IIFE (~531 KB, MIT deps CodeMirror/Lezer) commit sẵn để WebView chạy offline; `tools/bundle_editor.py` inline cả vendor + `editor-bridge.js` vào `editor/pluse-studio-preview.html` và `app/assets/editor/index.html` (0 external script).
+  - `tools/editor_cm_test.cjs`: regression jsdom (23 test) kiểm tra bất biến **engine line/col == status `Ln x, Col y` == `.cm-activeLine` == `.cm-activeLineGutter`** trên từng dòng, selection, edit/undo/redo, quick token, phím tắt/IME, line commands, error line check Lua, autocomplete, find/replace/goto, wrap, font clamp, chuyển file qua bridge + click tab, save/localStorage, embedded/standalone, không lỗi runtime.
+  - `.github/workflows/editor-tests.yml`: CI cài deps editor, chạy lại `bundle_editor.py`, fail nếu bundle commit lệch source, `node --check` bridge và chạy `tools/editor_cm_test.cjs`.
+- **Bằng chứng local (28/12/2026):**
+  - `python3 tools/bundle_editor.py` → `editor/pluse-studio-preview.html` 647,124 bytes, `app/assets/editor/index.html` 647,177 bytes, `external script còn lại: 0`.
+  - `NODE_PATH=... node tools/editor_cm_test.cjs` → **23 passed, 0 failed**.
+  - `node --check editor/src/editor-bridge.js` OK; `python3 tools/lua_lint.py` + `luajit/lua5.1 tools/run_lua_tests.lua` vẫn PASS (chạy lại trước khi release).
+- **Dấu hiệu nhận biết bản cài:** AppBar `main · main.lua · v0.1.2`; tab Sync có mục `Pluse Studio v0.1.2 / Editor CodeMirror 6 (v4)`.
+- **CI/APK/release v0.1.2:** (cập nhật sau khi CI chạy xong).
+- **Chưa xác nhận trên máy thật:** môi trường AntiGem không có browser/emulator; cần người dùng cài APK v0.1.2 và kiểm tra lại thao tác chạm/kéo caret, bàn phím Gboard.
+
 ## 5. Việc còn chặn / cần làm tiếp
 
 1. **Cài & test APK debug trên máy thật** (artifact ở GitHub Actions run 52107787998) — kiểm tra UI, editor WebView + bàn phím Gboard thật.

@@ -29,7 +29,6 @@
       --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
       --code-fs: 11.5px;
       --code-lh: 18px;
-      --code-lh-num: 18;
       --code-pad-top: 8px;
       --code-pad-left: 12px;
       --code-pad-right: 16px;
@@ -254,126 +253,17 @@
     }
     .goto-bar.open { display: flex; }
 
-    /* Editor Canvas — single scroller + sticky gutter (zero scroll-sync drift) */
+    /* Editor Canvas — CodeMirror 6 owns caret, active line, line numbers and wrapping */
     .editor-surface {
       flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden;
-      background: var(--bg); --gutter-w: 36px;
+      background: var(--bg);
     }
-
-    .code-scroll {
-      flex: 1; min-width: 0; position: relative; overflow: auto;
-      background: var(--bg); -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain; touch-action: pan-x pan-y;
-      scrollbar-width: none;
+    .cm-host {
+      flex: 1; min-width: 0; min-height: 0; height: 100%; position: relative;
+      overflow: hidden; background: var(--bg);
     }
-    .code-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
-    .code-scroll.wrap-on { overflow-x: hidden; }
-
-    .editor-grid { display: flex; align-items: stretch; min-width: 100%; }
-
-    .gutter {
-      position: sticky; left: 0; z-index: 3;
-      flex: 0 0 auto; width: 36px;
-      background: var(--bg-dark); border-right: 1px solid var(--border);
-      padding: var(--code-pad-top) 0 var(--code-pad-bottom) 0; margin: 0;
-      text-align: right; color: var(--comment);
-      font-family: var(--font-mono); font-size: var(--code-fs); line-height: var(--code-lh);
-      text-size-adjust: 100%; -webkit-text-size-adjust: 100%;
-      user-select: none; -webkit-user-select: none; font-variant-numeric: tabular-nums;
-    }
-    .editor-surface.hscroll-active .gutter { box-shadow: 6px 0 12px -8px rgba(0,0,0,0.9); }
-    .gutter, .gn, .cl, .code-highlight, .code-input { box-sizing: border-box; }
-    .gn {
-      height: var(--code-lh); min-height: var(--code-lh); max-height: var(--code-lh);
-      line-height: var(--code-lh); margin: 0; padding: 0 7px 0 0;
-      font-size: 0.86em; opacity: 0.72;
-      white-space: nowrap; overflow: hidden; cursor: pointer;
-      text-size-adjust: 100%; -webkit-text-size-adjust: 100%;
-    }
-    .code-scroll.wrap-on .gn { height: auto; max-height: none; }
-    .gn.active {
-      color: var(--fg); font-weight: 700; opacity: 1;
-      background: rgba(130,170,255,0.10);
-      box-shadow: inset -2px 0 0 rgba(130,170,255,0.75);
-    }
-    .gn.error {
-      color: var(--red); font-weight: 700; opacity: 1;
-      background: rgba(255,117,127,0.16);
-      box-shadow: inset -2px 0 0 var(--red);
-    }
-
-    .code-area { position: relative; flex: 0 0 auto; min-width: 120px; }
-
-    .code-highlight, .code-input {
-      margin: 0;
-      padding: var(--code-pad-top) var(--code-pad-right) var(--code-pad-bottom) var(--code-pad-left);
-      font-family: var(--font-mono); font-size: var(--code-fs); line-height: var(--code-lh);
-      letter-spacing: 0; tab-size: 2; white-space: pre; border: none; outline: none;
-      font-variant-ligatures: none; word-break: normal; overflow-wrap: normal;
-      -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
-    }
-    .code-highlight {
-      position: relative; z-index: 1; width: 100%; min-height: 100%;
-      color: var(--fg); pointer-events: none; display: block;
-    }
-    .cl {
-      height: var(--code-lh); min-height: var(--code-lh); max-height: var(--code-lh);
-      line-height: var(--code-lh);
-      width: 100%; padding: 0; margin: 0; border: 0; background: transparent;
-      white-space: inherit; word-break: inherit; overflow-wrap: inherit;
-      text-size-adjust: 100%; -webkit-text-size-adjust: 100%;
-    }
-    .code-scroll.wrap-on .cl { height: auto; max-height: none; }
-    .cl.active {
-      background: rgba(130,170,255,0.085);
-      box-shadow: inset 2px 0 0 rgba(130,170,255,0.7);
-    }
-    .cl.error {
-      background: rgba(255,117,127,0.12);
-      box-shadow: inset 2px 0 0 var(--red);
-    }
-    .code-scroll.wrap-on .code-highlight,
-    .code-scroll.wrap-on .code-input,
-    .code-scroll.wrap-on .cl {
-      white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
-    }
-    .code-input {
-      position: absolute; inset: 0; z-index: 2;
-      width: 100%; height: 100%;
-      background: transparent; color: transparent; caret-color: var(--cyan);
-      resize: none; overflow: hidden; border-radius: 0;
-      -webkit-appearance: none; appearance: none;
-      -webkit-text-fill-color: transparent;
-    }
-    .code-input::selection {
-      background: rgba(130,170,255,0.34);
-      -webkit-text-fill-color: transparent;
-    }
-
-    /* Custom slim horizontal scrollbar (never overlaps code or bottom bars) */
-    .hscroll {
-      display: none; height: 14px; min-height: 14px; padding: 0 4px;
-      align-items: center; background: var(--bg-dark);
-      border-top: 1px solid var(--border);
-      touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none;
-    }
-    .hscroll.open { display: flex; }
-    .hscroll-thumb {
-      height: 4px; width: 28px; border-radius: 999px;
-      background: var(--border-strong); will-change: transform;
-    }
-    .hscroll.dragging .hscroll-thumb { background: var(--blue); }
-
-    .tok-kw { color: var(--purple); font-weight: 600; }
-    .tok-fn { color: var(--blue); }
-    .tok-str { color: var(--green); }
-    .tok-num { color: var(--orange); }
-    .tok-com { color: var(--comment); font-style: italic; }
-    .tok-api { color: var(--cyan); }
-    .tok-bool { color: var(--orange); }
-    .tok-key { color: var(--cyan); }
-    .tok-md-h { color: var(--blue); font-weight: 700; }
-    .tok-match { background: rgba(255,209,102,0.22); border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(255,209,102,0.55); }
+    .cm-host .cm-editor { height: 100%; width: 100%; }
+    .cm-host .cm-scroller { -webkit-overflow-scrolling: touch; }
 
     /* Autocomplete Popup (positioned next to the active line; drag-scrollable) */
     .ac-popup {
@@ -700,19 +590,8 @@
         </div>
 
         <div class="editor-surface" id="editor-surface">
-          <div class="code-scroll" id="code-scroll">
-            <div class="editor-grid" id="editor-grid">
-              <div class="gutter" id="gutter" aria-hidden="true"><div class="gn active">1</div></div>
-              <div class="code-area" id="code-area">
-                <div class="code-highlight" id="code-highlight" aria-hidden="true"></div>
-                <textarea class="code-input" id="code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off"></textarea>
-              </div>
-            </div>
-          </div>
+          <div class="cm-host" id="cm-host"></div>
           <div class="ac-popup" id="ac-popup" role="listbox" aria-label="Code suggestions"></div>
-        </div>
-        <div class="hscroll" id="hscroll" aria-hidden="true">
-          <div class="hscroll-thumb" id="hscroll-thumb"></div>
         </div>
 
         <div class="goto-bar" id="goto-bar">
@@ -951,6 +830,7 @@
     </div>
   </div>
 
+  <script src="vendor/pluse-codemirror.js"></script>
   <script src="src/editor-bridge.js"></script>
   <script>
     const STORAGE_KEY = "pluse_studio_workspace_v2";
@@ -1109,29 +989,17 @@ return {
     let isFullscreenRun = false;
     let isPaused = false;
     let logFilter = "all";
-    let lastLineCount = 0;
-    let lastActiveLine = -1;
-    let activeClEl = null;
-    let activeGnEl = null;
-    let lastCursorKey = "";
-    let lastKnownValue = null;
-    let cursorPollTimer = 0;
-    let cursorRefreshRaf = 0;
-    let cursorRefreshTimeout = 0;
-    let cursorRefreshTimeout2 = 0;
     let errorLine = -1;
     let rafId = null;
-    let renderScheduled = false;
     let findMatches = [];
     let findIndex = -1;
     let findCaseSensitive = false;
-    let lastUndoTime = 0;
     let acItems = [];
     let acIndex = 0;
     let acReplaceRange = null;
     let acDrag = null;
+    let cm = null;
     const dirtyFiles = new Set();
-    const history = {}; // path -> { undo: [{value,start,end}], redo: [] }
     const logs = [];
     let suppressHostFileNotify = true;
 
@@ -1141,14 +1009,7 @@ return {
     if (EMBEDDED) appShell.classList.add("embedded");
     const runnerFrame = $("#runner-frame");
     const editorSurface = $("#editor-surface");
-    const codeScroll = $("#code-scroll");
-    const editorGrid = $("#editor-grid");
-    const codeArea = $("#code-area");
-    const codeInput = $("#code-input");
-    const codeHighlight = $("#code-highlight");
-    const gutter = $("#gutter");
-    const hscroll = $("#hscroll");
-    const hscrollThumb = $("#hscroll-thumb");
+    const cmHost = $("#cm-host");
     const quickTokens = $("#quick-tokens");
     const quickTokensWrap = $("#quick-tokens-wrap");
     const tabsScroll = $("#tabs-scroll");
@@ -1163,23 +1024,7 @@ return {
     const logCountEl = $("#log-count");
     let toastTimer = null;
     let persistTimer = null;
-    let monoCharWidth = 0;
-    let gutterWidthPx = 36;
-    let hscrollDrag = null;
-    let scrollRaf = 0;
-    let renderedLines = null;
-    let renderedExt = "";
-    let appliedErrorLine = -1;
-    let wrapHeightsApplied = false;
-    const perfStats = {
-      syncs: 0,
-      fullHighlights: 0,
-      linesHighlighted: 0,
-      gutterRowsAdded: 0,
-      gutterRowsRemoved: 0,
-      lastSyncMs: 0,
-    };
-    window.__plusePerf = perfStats;
+    window.__plusePerf = { engine: "codemirror6", edits: 0, selections: 0 };
 
     function applyEditorPrefs() {
       const fs = Math.max(9.5, Math.min(16, state.fontSize || 11.5));
@@ -1187,26 +1032,9 @@ return {
       const lh = Math.max(14, Math.round(fs * 1.56));
       document.documentElement.style.setProperty("--code-fs", fs + "px");
       document.documentElement.style.setProperty("--code-lh", lh + "px");
-      document.documentElement.style.setProperty("--code-lh-num", String(lh));
-      codeScroll.classList.toggle("wrap-on", Boolean(state.wordWrap));
-      editorSurface.classList.toggle("wrap-on", Boolean(state.wordWrap));
-      codeInput.setAttribute("wrap", state.wordWrap ? "soft" : "off");
+      if (cm) cm.setWordWrap(Boolean(state.wordWrap));
       $("#btn-wrap-toggle").classList.toggle("active", Boolean(state.wordWrap));
-      measureMonoCharWidth();
-    }
-
-    function measureMonoCharWidth() {
-      const ctx = measureMonoCharWidth._ctx || (measureMonoCharWidth._ctx = document.createElement("canvas").getContext("2d"));
-      if (!ctx) { monoCharWidth = state.fontSize * 0.62; return; }
-      const cs = getComputedStyle(codeInput);
-      ctx.font = cs.font || `${cs.fontWeight || 400} ${cs.fontSize} ${cs.fontFamily}`;
-      const w = ctx.measureText("MMMMMMMMMM").width / 10;
-      monoCharWidth = w > 0 ? w : state.fontSize * 0.62;
-    }
-
-    function getCurrentLineHeight() {
-      const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--code-lh"));
-      return Number.isFinite(v) && v > 0 ? v : 18;
+      if (cm) cm.requestMeasure();
     }
 
     function showToast(msg) {
@@ -1254,72 +1082,14 @@ return {
       if (saveStateLabel.textContent !== label) saveStateLabel.textContent = label;
     }
 
-    function ensureHistory(path) {
-      if (!history[path]) history[path] = { undo: [], redo: [] };
-      return history[path];
-    }
-
     function updateUndoRedoButtons() {
-      const h = ensureHistory(state.activeFile);
-      $("#btn-undo").disabled = h.undo.length === 0;
-      $("#btn-redo").disabled = h.redo.length === 0;
+      if (!cm) return;
+      $("#btn-undo").disabled = !cm.canUndo();
+      $("#btn-redo").disabled = !cm.canRedo();
     }
 
     function escapeHtml(str) {
       return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    }
-
-    const LUA_RE = /(--[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(0x[0-9a-fA-F]+|\b\d+(?:\.\d+)?\b)|\b(local|function|end|if|then|elseif|else|for|in|do|while|repeat|until|return|and|or|not|break)\b|\b(true|false|nil)\b|\b(love|math|table|string|require|tostring|tonumber|ipairs|pairs|pcall|xpcall|assert|error|print)\b|(\b[a-zA-Z_][a-zA-Z0-9_]*)(?=\s*\()/g;
-    const JSON_RE = /("(?:\\.|[^"\\])*")(\s*:)?|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|\b(true|false|null)\b/g;
-
-    function highlightLuaLine(line) {
-      LUA_RE.lastIndex = 0;
-      let out = "";
-      let last = 0;
-      let m;
-      while ((m = LUA_RE.exec(line)) !== null) {
-        out += escapeHtml(line.slice(last, m.index));
-        if (m[1]) out += `<span class="tok-com">${escapeHtml(m[1])}</span>`;
-        else if (m[2]) out += `<span class="tok-str">${escapeHtml(m[2])}</span>`;
-        else if (m[3]) out += `<span class="tok-num">${escapeHtml(m[3])}</span>`;
-        else if (m[4]) out += `<span class="tok-kw">${escapeHtml(m[4])}</span>`;
-        else if (m[5]) out += `<span class="tok-bool">${escapeHtml(m[5])}</span>`;
-        else if (m[6]) out += `<span class="tok-api">${escapeHtml(m[6])}</span>`;
-        else if (m[7]) out += `<span class="tok-fn">${escapeHtml(m[7])}</span>`;
-        last = LUA_RE.lastIndex;
-      }
-      out += escapeHtml(line.slice(last));
-      return out || " ";
-    }
-
-    function highlightJsonLine(line) {
-      JSON_RE.lastIndex = 0;
-      let out = "";
-      let last = 0;
-      let m;
-      while ((m = JSON_RE.exec(line)) !== null) {
-        out += escapeHtml(line.slice(last, m.index));
-        if (m[1] && m[2]) out += `<span class="tok-key">${escapeHtml(m[1])}</span>${escapeHtml(m[2])}`;
-        else if (m[1]) out += `<span class="tok-str">${escapeHtml(m[1])}</span>`;
-        else if (m[3]) out += `<span class="tok-num">${escapeHtml(m[3])}</span>`;
-        else if (m[4]) out += `<span class="tok-kw">${escapeHtml(m[4])}</span>`;
-        last = JSON_RE.lastIndex;
-      }
-      out += escapeHtml(line.slice(last));
-      return out || " ";
-    }
-
-    function highlightMdLine(line) {
-      if (/^\s{0,3}#{1,6}\s/.test(line)) return `<span class="tok-md-h">${escapeHtml(line)}</span>`;
-      return escapeHtml(line)
-        .replace(/(`[^`]+`)/g, '<span class="tok-api">$1</span>')
-        .replace(/(\*\*[^*]+\*\*)/g, '<span class="tok-kw">$1</span>') || " ";
-    }
-
-    function highlightLine(line, ext) {
-      if (ext === "json") return highlightJsonLine(line);
-      if (ext === "md") return highlightMdLine(line);
-      return highlightLuaLine(line);
     }
 
     function fileExtLower(path) {
@@ -1328,258 +1098,13 @@ return {
     }
 
     function getCursorLineInfo() {
-      const text = codeInput.value;
-      const rawPos = codeInput.selectionStart;
-      const pos = Math.max(0, Math.min(text.length, Number.isFinite(rawPos) ? rawPos : 0));
-      let line = 1;
-      for (let i = 0; i < pos; i++) {
-        if (text.charCodeAt(i) === 10) line++;
-      }
-      const nl = text.lastIndexOf("\n", pos - 1);
-      return { pos, line, col: pos - nl };
-    }
-
-    function clearActiveClasses() {
-      if (activeClEl) activeClEl.classList.remove("active");
-      if (activeGnEl) activeGnEl.classList.remove("active");
-      activeClEl = null;
-      activeGnEl = null;
-      // Defensive sweep: never leave a stale active row behind after a partial
-      // DOM update (that was causing the highlighted line number to drift away
-      // from the line actually being edited).
-      const strayCl = codeHighlight.querySelectorAll(".cl.active");
-      for (let i = 0; i < strayCl.length; i++) strayCl[i].classList.remove("active");
-      const strayGn = gutter.querySelectorAll(".gn.active");
-      for (let i = 0; i < strayGn.length; i++) strayGn[i].classList.remove("active");
-    }
-
-    function updateActiveClasses(activeLine) {
-      const nextCl = codeHighlight.children[activeLine - 1] || null;
-      const nextGn = gutter.children[activeLine - 1] || null;
-      if (nextCl && nextCl === activeClEl && nextGn && nextGn === activeGnEl) {
-        lastActiveLine = activeLine;
-        return;
-      }
-      const alreadySynced =
-        (nextCl ? nextCl === activeClEl : activeClEl === null) &&
-        (nextGn ? nextGn === activeGnEl : activeGnEl === null) &&
-        lastActiveLine === activeLine;
-      if (alreadySynced) return;
-      clearActiveClasses();
-      if (nextCl) {
-        nextCl.classList.add("active");
-        activeClEl = nextCl;
-      }
-      if (nextGn) {
-        nextGn.classList.add("active");
-        activeGnEl = nextGn;
-      }
-      lastActiveLine = activeLine;
-    }
-
-    function applyErrorClasses(force = false) {
-      if (!force && appliedErrorLine === errorLine) return;
-      if (appliedErrorLine > 0) {
-        const prevCl = codeHighlight.children[appliedErrorLine - 1];
-        if (prevCl) prevCl.classList.remove("error");
-        const prevGn = gutter.children[appliedErrorLine - 1];
-        if (prevGn) prevGn.classList.remove("error");
-      }
-      if (errorLine > 0) {
-        const nextCl = codeHighlight.children[errorLine - 1];
-        if (nextCl) nextCl.classList.add("error");
-        const nextGn = gutter.children[errorLine - 1];
-        if (nextGn) nextGn.classList.add("error");
-      }
-      appliedErrorLine = errorLine;
-    }
-
-    function countTextLines(text) {
-      let n = 1;
-      for (let i = 0; i < text.length; i++) {
-        if (text.charCodeAt(i) === 10) n++;
-      }
-      return n;
+      return cm ? cm.getCursorInfo() : { pos: 0, line: 1, col: 1 };
     }
 
     function updateCursorUI() {
-      const { line, col } = getCursorLineInfo();
+      if (!cm) return;
+      const { line, col } = cm.getCursorInfo();
       cursorPosEl.textContent = `Ln ${line}, Col ${col}`;
-      // Reconcile line-number rows immediately with the real buffer line count
-      // so the gutter can never lag behind (e.g. after Enter/paste on mobile IME).
-      const lineCount = countTextLines(codeInput.value);
-      if (gutter.children.length !== lineCount) ensureGutter(lineCount);
-      if (codeHighlight.children.length !== lineCount) scheduleEditorSync(true, false);
-      updateActiveClasses(line);
-      rememberCursorSnapshot();
-    }
-
-    function currentCursorKey() {
-      return `${codeInput.selectionStart || 0}:${codeInput.selectionEnd || 0}:${codeInput.value.length}`;
-    }
-
-    function rememberCursorSnapshot() {
-      lastCursorKey = currentCursorKey();
-      lastKnownValue = codeInput.value;
-    }
-
-    // Android WebView moves the native caret/selection handles without always
-    // firing input/click/selectionchange, and those events can also fire BEFORE
-    // selectionStart has been updated (or never fire at all for IME/Enter).
-    // So: poll cheaply while the Code view is visible, refresh deferred after
-    // every touch/selection/input event, and reset the textarea's internal
-    // scroll so the native caret can never visually drift from the overlay.
-    function refreshCursorNow() {
-      if (activeView !== "code" || document.hidden) return;
-      if (codeInput.scrollTop !== 0) codeInput.scrollTop = 0;
-      if (codeInput.scrollLeft !== 0) codeInput.scrollLeft = 0;
-      if (lastKnownValue !== null && (codeInput.value.length !== lastKnownValue.length || codeInput.value !== lastKnownValue)) {
-        // Native/IME edit that never delivered an input event.
-        lastKnownValue = codeInput.value;
-        onCodeChanged();
-        return;
-      }
-      if (currentCursorKey() === lastCursorKey) return;
-      updateCursorUI();
-      ensureCursorVisible();
-    }
-
-    function scheduleCursorRefresh() {
-      if (activeView !== "code") return;
-      if (cursorRefreshRaf) cancelAnimationFrame(cursorRefreshRaf);
-      cursorRefreshRaf = requestAnimationFrame(() => {
-        cursorRefreshRaf = 0;
-        refreshCursorNow();
-      });
-      clearTimeout(cursorRefreshTimeout);
-      cursorRefreshTimeout = setTimeout(refreshCursorNow, 70);
-      // Android IME/selection handles sometimes commit the new selection a bit
-      // later, after touch-up; one more delayed check makes that converge.
-      clearTimeout(cursorRefreshTimeout2);
-      cursorRefreshTimeout2 = setTimeout(refreshCursorNow, 200);
-    }
-
-    function startCursorWatcher() {
-      if (!cursorPollTimer) cursorPollTimer = setInterval(refreshCursorNow, 60);
-      scheduleCursorRefresh();
-    }
-
-    function stopCursorWatcher() {
-      if (cursorPollTimer) {
-        clearInterval(cursorPollTimer);
-        cursorPollTimer = 0;
-      }
-      if (cursorRefreshRaf) {
-        cancelAnimationFrame(cursorRefreshRaf);
-        cursorRefreshRaf = 0;
-      }
-      clearTimeout(cursorRefreshTimeout);
-      clearTimeout(cursorRefreshTimeout2);
-      lastCursorKey = "";
-    }
-
-    // Incremental gutter: only add/remove rows that actually changed (Enter/Delete = O(1) DOM).
-    function ensureGutter(lineCount) {
-      const gns = gutter.children;
-      if (lastLineCount === 0) {
-        for (let i = 0; i < gns.length; i++) gns[i].className = "gn";
-      }
-      if (gns.length < lineCount) {
-        const frag = document.createDocumentFragment();
-        for (let i = gns.length; i < lineCount; i++) {
-          const d = document.createElement("div");
-          d.className = "gn" + ((i + 1) === errorLine ? " error" : "");
-          d.dataset.line = String(i + 1);
-          d.textContent = String(i + 1);
-          frag.appendChild(d);
-        }
-        perfStats.gutterRowsAdded += lineCount - gns.length;
-        gutter.appendChild(frag);
-      } else if (gns.length > lineCount) {
-        const removed = gns.length - lineCount;
-        for (let i = gns.length - 1; i >= lineCount; i--) gutter.removeChild(gns[i]);
-        perfStats.gutterRowsRemoved += removed;
-      }
-      const digits = Math.max(2, String(lineCount).length);
-      const cw = monoCharWidth || state.fontSize * 0.62;
-      const w = Math.ceil(digits * cw * 0.86 + 18);
-      if (w !== gutterWidthPx || gutter.style.width === "") {
-        gutter.style.width = w + "px";
-        gutter.style.minWidth = w + "px";
-        gutterWidthPx = w;
-        editorSurface.style.setProperty("--gutter-w", w + "px");
-      }
-      lastLineCount = lineCount;
-    }
-
-    // Incremental syntax highlighting: only re-tokenize lines whose text changed.
-    // Returns { full, changed } so layout knows which rows need re-measuring.
-    function syncHighlight(lines, ext, forceFull) {
-      const lineCount = lines.length;
-      const changed = [];
-      if (forceFull || !renderedLines || renderedExt !== ext) {
-        let html = "";
-        for (let i = 0; i < lineCount; i++) {
-          html += `<div class="cl">${highlightLine(lines[i], ext)}</div>`;
-        }
-        codeHighlight.innerHTML = html;
-        renderedLines = lines.slice();
-        renderedExt = ext;
-        lastActiveLine = -1;
-        activeClEl = null;
-        perfStats.fullHighlights++;
-        perfStats.linesHighlighted += lineCount;
-        applyErrorClasses(true);
-        return { full: true, changed };
-      }
-      const cls = codeHighlight.children;
-      const oldLen = renderedLines.length;
-      const common = Math.min(oldLen, lineCount);
-      for (let i = 0; i < common; i++) {
-        if (lines[i] !== renderedLines[i]) {
-          cls[i].innerHTML = highlightLine(lines[i], ext);
-          renderedLines[i] = lines[i];
-          changed.push(i);
-        }
-      }
-      if (lineCount > oldLen) {
-        const frag = document.createDocumentFragment();
-        for (let i = oldLen; i < lineCount; i++) {
-          const div = document.createElement("div");
-          div.className = "cl";
-          div.innerHTML = highlightLine(lines[i], ext);
-          frag.appendChild(div);
-          renderedLines.push(lines[i]);
-          changed.push(i);
-        }
-        codeHighlight.appendChild(frag);
-      } else if (lineCount < oldLen) {
-        for (let i = oldLen - 1; i >= lineCount; i--) {
-          codeHighlight.removeChild(cls[i]);
-        }
-        renderedLines.length = lineCount;
-      }
-      perfStats.linesHighlighted += changed.length;
-      return { full: false, changed };
-    }
-
-    function updateHScroll() {
-      const maxScroll = Math.max(0, codeScroll.scrollWidth - codeScroll.clientWidth);
-      const overflow = !state.wordWrap && maxScroll > 1;
-      hscroll.classList.toggle("open", overflow);
-      editorSurface.classList.toggle("hscroll-active", overflow && codeScroll.scrollLeft > 1);
-      if (!overflow) {
-        hscrollThumb.style.width = "0px";
-        hscrollThumb.style.transform = "translateX(0px)";
-        return;
-      }
-      const trackW = Math.max(0, hscroll.clientWidth - 8);
-      const ratio = codeScroll.clientWidth / Math.max(1, codeScroll.scrollWidth);
-      const thumbW = Math.min(trackW || 28, Math.max(28, Math.round(trackW * ratio)));
-      const maxThumbX = Math.max(0, trackW - thumbW);
-      const x = maxScroll > 0 ? Math.round((codeScroll.scrollLeft / maxScroll) * maxThumbX) : 0;
-      hscrollThumb.style.width = thumbW + "px";
-      hscrollThumb.style.transform = `translateX(${x}px)`;
     }
 
     function updateQuickFades() {
@@ -1587,171 +1112,6 @@ return {
       const max = quickTokens.scrollWidth - quickTokens.clientWidth;
       quickTokensWrap.classList.toggle("can-left", quickTokens.scrollLeft > 2);
       quickTokensWrap.classList.toggle("can-right", max > 2 && quickTokens.scrollLeft < max - 2);
-    }
-
-    function scrollLineIntoView(line, mode = "center") {
-      const cl = codeHighlight.children[line - 1];
-      if (!cl) return;
-      const scRect = codeScroll.getBoundingClientRect();
-      const clRect = cl.getBoundingClientRect();
-      if (mode === "center") {
-        const targetTop = codeScroll.scrollTop + (clRect.top - scRect.top) - Math.max(0, (codeScroll.clientHeight - clRect.height) / 2);
-        codeScroll.scrollTop = Math.max(0, targetTop);
-      } else if (mode === "top") {
-        const targetTop = codeScroll.scrollTop + (clRect.top - scRect.top) - 3 * getCurrentLineHeight();
-        codeScroll.scrollTop = Math.max(0, targetTop);
-      } else {
-        const margin = Math.min(4 * getCurrentLineHeight(), codeScroll.clientHeight * 0.25);
-        if (clRect.top < scRect.top + margin) codeScroll.scrollTop -= (scRect.top + margin - clRect.top);
-        else if (clRect.bottom > scRect.bottom - margin) codeScroll.scrollTop += (clRect.bottom - (scRect.bottom - margin));
-      }
-    }
-
-    function ensureCursorVisible() {
-      if (activeView !== "code" || document.activeElement !== codeInput) return;
-      const { line } = getCursorLineInfo();
-      const cl = codeHighlight.children[line - 1];
-      if (!cl) return;
-      const scRect = codeScroll.getBoundingClientRect();
-      const clRect = cl.getBoundingClientRect();
-      const margin = 8;
-      if (clRect.top < scRect.top + margin) codeScroll.scrollTop -= (scRect.top + margin - clRect.top);
-      else if (clRect.bottom > scRect.bottom - margin) codeScroll.scrollTop += (clRect.bottom - (scRect.bottom - margin));
-
-      if (!state.wordWrap && monoCharWidth > 0) {
-        const before = codeInput.value.slice(0, codeInput.selectionStart || 0);
-        const lineText = before.slice(before.lastIndexOf("\n") + 1);
-        let cols = 0;
-        for (let i = 0; i < lineText.length; i++) cols += lineText.charCodeAt(i) === 9 ? 2 : 1;
-        const padL = parseFloat(getComputedStyle(codeInput).paddingLeft) || 12;
-        const caretX = padL + cols * monoCharWidth;
-        const visibleW = Math.max(40, codeScroll.clientWidth - gutterWidthPx);
-        const margin = 12;
-        if (caretX < codeScroll.scrollLeft + margin) {
-          codeScroll.scrollLeft = Math.max(0, caretX - margin);
-        } else if (caretX > codeScroll.scrollLeft + visibleW - margin) {
-          codeScroll.scrollLeft = Math.max(0, caretX - (visibleW - margin));
-        }
-      }
-      updateHScroll();
-    }
-
-    function syncEditorLayout(forceGutter = false, revealCursor = false) {
-      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
-      perfStats.syncs++;
-      const text = codeInput.value;
-      const lines = text.split("\n");
-      const lineCount = lines.length;
-      const ext = fileExtLower(state.activeFile);
-      const { line: activeLine, col } = getCursorLineInfo();
-      cursorPosEl.textContent = `Ln ${activeLine}, Col ${col}`;
-
-      if (!monoCharWidth) measureMonoCharWidth();
-
-      // Zero-drift line-by-line highlight DOM (same box metrics as the textarea),
-      // patched incrementally so typing only re-tokenizes the changed lines.
-      let hl = syncHighlight(lines, ext, forceGutter);
-      ensureGutter(lineCount);
-      // Hard invariant: highlight rows, gutter rows and the textarea must all
-      // describe the exact same number of lines. If any layer drifted, rebuild
-      // both from scratch instead of leaving stale/missing line numbers.
-      if (codeHighlight.children.length !== lineCount || gutter.children.length !== lineCount) {
-        renderedLines = null;
-        activeClEl = null;
-        activeGnEl = null;
-        lastLineCount = 0;
-        gutter.innerHTML = "";
-        hl = syncHighlight(lines, ext, true);
-        ensureGutter(lineCount);
-      }
-      updateActiveClasses(activeLine);
-      applyErrorClasses(false);
-
-      const lh = getCurrentLineHeight();
-      const inputCS = getComputedStyle(codeInput);
-      const padL = parseFloat(inputCS.paddingLeft) || 12;
-      const padR = parseFloat(inputCS.paddingRight) || 16;
-      const viewW = Math.max(120, codeScroll.clientWidth || 320);
-      const avail = Math.max(80, viewW - gutterWidthPx);
-      let contentW;
-      if (state.wordWrap) {
-        contentW = Math.max(avail, 120);
-      } else {
-        let maxCols = 0;
-        for (let i = 0; i < lineCount; i++) {
-          const line = lines[i];
-          let cols = line.length;
-          if (line.indexOf("\t") !== -1) {
-            for (let j = 0; j < line.length; j++) if (line.charCodeAt(j) === 9) cols++;
-          }
-          if (cols > maxCols) maxCols = cols;
-        }
-        contentW = Math.max(avail, Math.ceil(maxCols * monoCharWidth + padL + padR) + 12);
-      }
-      codeArea.style.width = contentW + "px";
-      editorGrid.style.width = Math.ceil(gutterWidthPx + contentW) + "px";
-      editorGrid.style.minHeight = Math.max(1, codeScroll.clientHeight || 200) + "px";
-
-      // Line-number rows mirror the exact rendered height of each code line
-      // (keeps gutters aligned even when word wrap turns one line into several rows).
-      // With wrap off every row is a fixed --code-lh, so zero layout reads are needed.
-      const cls = codeHighlight.children;
-      const gns = gutter.children;
-      if (!state.wordWrap) {
-        // Always drop stale inline heights (they can survive a wrap toggle or
-        // font-size change and push gutter numbers out of sync with code rows).
-        for (let i = 0; i < gns.length; i++) {
-          if (gns[i].style.height) gns[i].style.height = "";
-        }
-        wrapHeightsApplied = false;
-      } else if (gns.length === lineCount && cls.length === lineCount) {
-        if (hl.full || !wrapHeightsApplied) {
-          const heights = new Array(lineCount);
-          for (let i = 0; i < lineCount; i++) heights[i] = cls[i].getBoundingClientRect().height;
-          for (let i = 0; i < lineCount; i++) gns[i].style.height = Math.max(lh, heights[i]) + "px";
-          wrapHeightsApplied = true;
-        } else if (hl.changed.length) {
-          // Batch all reads before all writes to avoid layout thrashing.
-          const heights = new Array(hl.changed.length);
-          for (let k = 0; k < hl.changed.length; k++) {
-            const idx = hl.changed[k];
-            if (cls[idx]) heights[k] = cls[idx].getBoundingClientRect().height;
-          }
-          for (let k = 0; k < hl.changed.length; k++) {
-            const idx = hl.changed[k];
-            if (gns[idx] && heights[k] != null) gns[idx].style.height = Math.max(lh, heights[k]) + "px";
-          }
-        }
-      }
-
-      // The textarea must never keep its own internal scroll offset.
-      if (codeInput.scrollTop !== 0) codeInput.scrollTop = 0;
-      if (codeInput.scrollLeft !== 0) codeInput.scrollLeft = 0;
-
-      updateHScroll();
-      updateQuickFades();
-      if (revealCursor) ensureCursorVisible();
-      if (acPopup.classList.contains("open")) positionAutocomplete();
-      rememberCursorSnapshot();
-      const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
-      perfStats.lastSyncMs = t1 - t0;
-    }
-
-    let pendingForceGutter = false;
-    let pendingRevealCursor = false;
-    function scheduleEditorSync(forceGutter = false, revealCursor = false) {
-      pendingForceGutter = pendingForceGutter || forceGutter;
-      pendingRevealCursor = pendingRevealCursor || revealCursor;
-      if (renderScheduled) return;
-      renderScheduled = true;
-      requestAnimationFrame(() => {
-        renderScheduled = false;
-        const fg = pendingForceGutter;
-        const rv = pendingRevealCursor;
-        pendingForceGutter = false;
-        pendingRevealCursor = false;
-        syncEditorLayout(fg, rv);
-      });
     }
 
     let lastTabsSignature = "";
@@ -1860,18 +1220,14 @@ return {
       state.activeFile = path;
       errorLine = -1;
       hideAutocomplete();
-      codeInput.value = state.buffers[path];
-      codeInput.setSelectionRange(0, 0);
-      codeInput.scrollTop = 0;
-      codeInput.scrollLeft = 0;
-      codeScroll.scrollTop = 0;
-      codeScroll.scrollLeft = 0;
+      applyEditorPrefs();
+      cm.openDocument(path, state.buffers[path], fileExtLower(path));
+      cm.setErrorLine(-1);
       statusMsg.className = "editor-status-msg";
       statusMsg.textContent = defaultStatusFor(path);
-      applyEditorPrefs();
       renderTabs();
       renderFileList();
-      syncEditorLayout(true);
+      updateCursorUI();
       updateUndoRedoButtons();
       updateSaveIndicator();
       if ($("#find-bar").classList.contains("open")) runFind();
@@ -1968,24 +1324,18 @@ return {
     }
 
     function jumpToLine(lineNum) {
-      const lines = codeInput.value.split("\n");
-      const target = Math.max(1, Math.min(lines.length, Math.floor(lineNum) || 1));
-      let offset = 0;
-      for (let i = 0; i < target - 1; i++) offset += lines[i].length + 1;
-      codeInput.focus();
-      codeInput.setSelectionRange(offset, offset);
+      if (!cm) return;
+      cm.goToLine(lineNum);
       updateCursorUI();
-      scrollLineIntoView(target, "top");
-      updateHScroll();
     }
 
     $("#btn-check-lua").addEventListener("click", () => {
-      const res = checkLuaBalance(codeInput.value);
+      const res = checkLuaBalance(cm.getDoc());
       errorLine = (!res.ok && res.line) ? res.line : -1;
+      cm.setErrorLine(errorLine);
       statusMsg.className = "editor-status-msg " + (res.ok ? "ok" : "err");
       statusMsg.textContent = res.msg;
       appendLog(res.ok ? "ok" : "warn", `[check] ${state.activeFile}: ${res.msg}`);
-      syncEditorLayout(false);
       if (!res.ok && res.line) jumpToLine(res.line);
       showToast(res.msg);
     });
@@ -2003,8 +1353,9 @@ return {
       const q = $("#find-input").value;
       findMatches = [];
       findIndex = -1;
-      if (!q) { $("#find-count").textContent = "0/0"; return; }
-      const hay = findCaseSensitive ? codeInput.value : codeInput.value.toLowerCase();
+      if (!q || !cm) { $("#find-count").textContent = "0/0"; return; }
+      const doc = cm.getDoc();
+      const hay = findCaseSensitive ? doc : doc.toLowerCase();
       const needle = findCaseSensitive ? q : q.toLowerCase();
       let idx = 0;
       while ((idx = hay.indexOf(needle, idx)) !== -1) {
@@ -2024,13 +1375,9 @@ return {
       findIndex = (i + findMatches.length) % findMatches.length;
       const start = findMatches[findIndex];
       const len = $("#find-input").value.length;
-      codeInput.focus();
-      codeInput.setSelectionRange(start, start + len);
-      const line = codeInput.value.slice(0, start).split("\n").length;
       $("#find-count").textContent = `${findIndex + 1}/${findMatches.length}`;
+      cm.setSelection(start, start + len, { scroll: "center", focus: true });
       updateCursorUI();
-      scrollLineIntoView(line, "center");
-      updateHScroll();
     }
 
     $("#btn-find-toggle").addEventListener("click", () => {
@@ -2051,10 +1398,7 @@ return {
       const q = $("#find-input").value;
       const rep = $("#replace-input").value;
       const start = findMatches[Math.max(0, findIndex)];
-      pushUndo(true);
-      codeInput.value = codeInput.value.slice(0, start) + rep + codeInput.value.slice(start + q.length);
-      codeInput.setSelectionRange(start + rep.length, start + rep.length);
-      onCodeChanged();
+      cm.replaceRange(start, start + q.length, rep, start + rep.length, { focus: false });
       runFind();
     });
     $("#btn-replace-all").addEventListener("click", () => {
@@ -2063,10 +1407,15 @@ return {
       const rep = $("#replace-input").value;
       const flags = findCaseSensitive ? "g" : "gi";
       const re = new RegExp(escapeRegExp(q), flags);
-      const count = findMatches.length;
-      pushUndo(true);
-      codeInput.value = codeInput.value.replace(re, () => rep);
-      onCodeChanged();
+      const doc = cm.getDoc();
+      const ranges = [];
+      let m;
+      while ((m = re.exec(doc)) !== null) {
+        if (m[0].length === 0) { re.lastIndex++; continue; }
+        ranges.push({ from: m.index, to: m.index + m[0].length });
+      }
+      const count = ranges.length || findMatches.length;
+      cm.replaceRanges(ranges, rep, { focus: false });
       runFind();
       showToast(`Replaced ${count}`);
     });
@@ -2089,88 +1438,71 @@ return {
     });
     $("#goto-input").addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); $("#btn-goto-ok").click(); }
-      else if (e.key === "Escape") { $("#goto-bar").classList.remove("open"); codeInput.focus(); }
+      else if (e.key === "Escape") { $("#goto-bar").classList.remove("open"); if (cm) cm.focus(); }
     });
 
     // Font size & Word Wrap controls
     $("#btn-font-dec").addEventListener("click", () => {
       state.fontSize = Math.max(9.5, +(state.fontSize - 0.5).toFixed(1));
       applyEditorPrefs();
-      syncEditorLayout(true);
       persistWorkspace();
       showToast(`Font ${state.fontSize}px`);
     });
     $("#btn-font-inc").addEventListener("click", () => {
       state.fontSize = Math.min(16, +(state.fontSize + 0.5).toFixed(1));
       applyEditorPrefs();
-      syncEditorLayout(true);
       persistWorkspace();
       showToast(`Font ${state.fontSize}px`);
     });
     $("#btn-wrap-toggle").addEventListener("click", () => {
       state.wordWrap = !state.wordWrap;
-      codeScroll.scrollLeft = 0;
       applyEditorPrefs();
-      syncEditorLayout(true);
       persistWorkspace();
       showToast(state.wordWrap ? "Word wrap: ON" : "Word wrap: OFF");
     });
 
-    // Smart Undo / Redo with cursor snapshot & coalescing
-    function snapshot() {
-      return { value: codeInput.value, start: codeInput.selectionStart || 0, end: codeInput.selectionEnd || 0 };
-    }
-
-    function pushUndo(force = false) {
-      const now = Date.now();
-      if (!force && now - lastUndoTime < 450) return;
-      lastUndoTime = now;
-      const h = ensureHistory(state.activeFile);
-      const last = h.undo[h.undo.length - 1];
-      if (!last || last.value !== codeInput.value) {
-        h.undo.push(snapshot());
-        if (h.undo.length > 80) h.undo.shift();
-        h.redo.length = 0;
-      }
-    }
-
-    function applySnapshot(snap) {
-      codeInput.value = snap.value;
-      const s = Math.min(snap.start, snap.value.length);
-      const e = Math.min(snap.end, snap.value.length);
-      codeInput.focus();
-      codeInput.setSelectionRange(s, e);
-      onCodeChanged();
-    }
-
+    // CodeMirror -> app state/callback glue
     function onCodeChanged() {
-      state.buffers[state.activeFile] = codeInput.value;
+      if (!cm) return;
+      state.buffers[state.activeFile] = cm.getDoc();
       dirtyFiles.add(state.activeFile);
-      updateCursorUI();
-      if (errorLine !== -1) {
-        errorLine = -1;
-        statusMsg.className = "editor-status-msg";
-        statusMsg.textContent = defaultStatusFor(state.activeFile);
-      }
+      errorLine = -1;
+      statusMsg.className = "editor-status-msg";
+      statusMsg.textContent = defaultStatusFor(state.activeFile);
       updateSaveIndicator();
       updateUndoRedoButtons();
       renderTabs();
-      scheduleEditorSync(false, true);
       schedulePersist();
     }
 
-    $("#btn-undo").addEventListener("click", () => {
-      const h = ensureHistory(state.activeFile);
-      if (!h.undo.length) return;
-      h.redo.push(snapshot());
-      applySnapshot(h.undo.pop());
-    });
-    $("#btn-redo").addEventListener("click", () => {
-      const h = ensureHistory(state.activeFile);
-      if (!h.redo.length) return;
-      h.undo.push(snapshot());
-      applySnapshot(h.redo.pop());
-    });
+    function onEditorUpdate(info) {
+      if (info.docChanged) {
+        window.__plusePerf.edits++;
+        onCodeChanged();
+      }
+      if (info.selectionSet) window.__plusePerf.selections++;
+      updateCursorUI();
+      updateUndoRedoButtons();
+      if ((info.docChanged || info.selectionSet) && !info.suppressAutocomplete) {
+        updateAutocomplete();
+      }
+      if (info.focusChanged) handleEditorFocus(info.hasFocus);
+    }
+
+    function handleEditorFocus(focused) {
+      if (focused) {
+        if (window.innerWidth <= 520) appShell.classList.add("typing-mode");
+      } else {
+        setTimeout(() => {
+          if (!cm || cm.hasFocus()) return;
+          appShell.classList.remove("typing-mode");
+          hideAutocomplete();
+        }, 120);
+      }
+    }
+
+    $("#btn-undo").addEventListener("click", () => cm.undo());
+    $("#btn-redo").addEventListener("click", () => cm.redo());
 
     // Lua / LÖVE Autocomplete (zero-dependency)
     const LUA_SUGGESTIONS = [
@@ -2216,19 +1548,17 @@ return {
     }
 
     function positionAutocomplete() {
-      if (!acPopup.classList.contains("open")) return;
+      if (!acPopup.classList.contains("open") || !cm) return;
       const surfaceH = editorSurface.clientHeight;
       const surfaceW = editorSurface.clientWidth;
       if (surfaceH <= 0 || surfaceW <= 0) return;
       const surfaceRect = editorSurface.getBoundingClientRect();
-      const { line } = getCursorLineInfo();
-      const cl = codeHighlight.children[line - 1];
+      const coords = cm.getCursorCoords();
       let topRel = surfaceH * 0.42;
-      let bottomRel = topRel + getCurrentLineHeight();
-      if (cl) {
-        const r = cl.getBoundingClientRect();
-        topRel = r.top - surfaceRect.top;
-        bottomRel = r.bottom - surfaceRect.top;
+      let bottomRel = topRel + 20;
+      if (coords) {
+        topRel = coords.top - surfaceRect.top;
+        bottomRel = coords.bottom - surfaceRect.top;
       }
       const gap = 6;
       const margin = 6;
@@ -2242,7 +1572,7 @@ return {
       const avail = placeAbove ? spaceAbove : spaceBelow;
       const maxH = Math.max(44, Math.min(210, avail));
       acPopup.style.maxHeight = maxH + "px";
-      const left = Math.min(Math.max(8, gutterWidthPx + 6), Math.max(8, surfaceW - 150));
+      const left = Math.min(Math.max(8, 46), Math.max(8, surfaceW - 150));
       acPopup.style.left = left + "px";
       acPopup.style.right = "8px";
       if (placeAbove) {
@@ -2264,28 +1594,25 @@ return {
     }
 
     function acceptAutocomplete(item) {
-      if (!item || !acReplaceRange) return;
-      pushUndo(true);
-      const val = codeInput.value;
-      const before = val.slice(0, acReplaceRange.start);
-      const after = val.slice(acReplaceRange.end);
-      codeInput.value = before + item.insert + after;
-      let cursor = acReplaceRange.start + item.insert.length;
+      if (!item || !acReplaceRange || !cm) return;
+      const r = acReplaceRange;
+      acReplaceRange = null;
+      let cursor = r.start + item.insert.length;
       if (item.insert.endsWith("()")) cursor -= 1;
       else if (item.insert.endsWith('("")')) cursor -= 2;
-      codeInput.focus();
-      codeInput.setSelectionRange(cursor, cursor);
+      cm.replaceRange(r.start, r.end, item.insert, cursor, { focus: true });
       hideAutocomplete();
-      onCodeChanged();
     }
 
     function updateAutocomplete() {
-      if (fileExtLower(state.activeFile) !== "lua" || codeInput.selectionStart !== codeInput.selectionEnd) {
+      if (!cm) return;
+      const sel = cm.getSelection();
+      if (fileExtLower(state.activeFile) !== "lua" || !sel.empty) {
         hideAutocomplete();
         return;
       }
-      const pos = codeInput.selectionStart;
-      const buf = codeInput.value;
+      const pos = sel.head;
+      const buf = cm.getDoc();
       const m = buf.slice(Math.max(0, pos - 80), pos).match(/([a-zA-Z_][a-zA-Z0-9_.]*)$/);
       if (!m || m[1].length < 2) { hideAutocomplete(); return; }
       const prefix = m[1];
@@ -2371,333 +1698,35 @@ return {
       acPopup.scrollTop += e.deltaY;
     }, { passive: false });
 
-    // Line-level editing helpers
-    function getSelectedLineBounds() {
-      const val = codeInput.value;
-      const start = codeInput.selectionStart || 0;
-      const end = codeInput.selectionEnd || 0;
-      const lineStart = val.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
-      const nextNl = val.indexOf("\n", end);
-      const lineEnd = nextNl === -1 ? val.length : nextNl;
-      return { val, start, end, lineStart, lineEnd };
-    }
+    // Line-level editing helpers delegate to CodeMirror commands
+    function indentSelection(outdent = false) { if (cm) cm.indentSelection(outdent); }
+    function toggleComment() { if (cm) cm.toggleComment(); }
+    function duplicateLine() { if (cm) cm.duplicateLine(); }
+    function deleteLine() { if (cm) cm.deleteLine(); }
+    function moveLine(dir) { if (cm) cm.moveLine(dir); }
 
-    function indentSelection(outdent = false) {
-      pushUndo(true);
-      const { val, start, end, lineStart, lineEnd } = getSelectedLineBounds();
-      const block = val.slice(lineStart, lineEnd);
-      const lines = block.split("\n");
-      let delta = 0;
-      const updated = lines.map((ln) => {
-        if (outdent) {
-          if (ln.startsWith("  ")) { delta -= 2; return ln.slice(2); }
-          if (ln.startsWith("\t") || ln.startsWith(" ")) { delta -= 1; return ln.slice(1); }
-          return ln;
-        }
-        delta += 2;
-        return "  " + ln;
-      });
-      codeInput.value = val.slice(0, lineStart) + updated.join("\n") + val.slice(lineEnd);
-      const newStart = start === end ? Math.max(lineStart, start + (outdent ? Math.min(0, delta) : 2)) : lineStart;
-      const newEnd = start === end ? newStart : Math.max(lineStart, end + delta);
-      codeInput.focus();
-      codeInput.setSelectionRange(newStart, newEnd);
-      onCodeChanged();
-    }
-
-    function toggleComment() {
-      pushUndo(true);
-      const prefix = fileExtLower(state.activeFile) === "lua" ? "-- " : "// ";
-      const { val, start, end, lineStart, lineEnd } = getSelectedLineBounds();
-      const lines = val.slice(lineStart, lineEnd).split("\n");
-      const allCommented = lines.every((ln) => ln.trimStart().startsWith("--") || ln.trim() === "");
-      const updated = lines.map((ln) => {
-        if (allCommented) return ln.replace(/^(\s*)--\s?/, "$1");
-        return ln.trim() === "" ? ln : prefix + ln;
-      });
-      const next = updated.join("\n");
-      const diff = next.length - (lineEnd - lineStart);
-      codeInput.value = val.slice(0, lineStart) + next + val.slice(lineEnd);
-      codeInput.focus();
-      codeInput.setSelectionRange(Math.max(lineStart, start + (start === end ? diff : 0)), Math.max(lineStart, end + diff));
-      onCodeChanged();
-    }
-
-    function duplicateLine() {
-      pushUndo(true);
-      const { val, start, lineStart, lineEnd } = getSelectedLineBounds();
-      const chunk = val.slice(lineStart, lineEnd);
-      codeInput.value = val.slice(0, lineEnd) + "\n" + chunk + val.slice(lineEnd);
-      const pos = start + chunk.length + 1;
-      codeInput.focus();
-      codeInput.setSelectionRange(pos, pos);
-      onCodeChanged();
-    }
-
-    function deleteLine() {
-      pushUndo(true);
-      const { val, lineStart, lineEnd } = getSelectedLineBounds();
-      const cutStart = lineEnd < val.length ? lineStart : Math.max(0, lineStart - 1);
-      const cutEnd = lineEnd < val.length ? lineEnd + 1 : lineEnd;
-      codeInput.value = val.slice(0, cutStart) + val.slice(cutEnd);
-      codeInput.focus();
-      codeInput.setSelectionRange(cutStart, cutStart);
-      onCodeChanged();
-    }
-
-    function moveLine(dir) {
-      const lines = codeInput.value.split("\n");
-      const { line, col } = getCursorLineInfo();
-      const idx = line - 1;
-      const target = idx + dir;
-      if (target < 0 || target >= lines.length) return;
-      pushUndo(true);
-      const tmp = lines[idx];
-      lines[idx] = lines[target];
-      lines[target] = tmp;
-      codeInput.value = lines.join("\n");
-      let off = 0;
-      for (let i = 0; i < target; i++) off += lines[i].length + 1;
-      const newPos = off + Math.min(col - 1, lines[target].length);
-      codeInput.focus();
-      codeInput.setSelectionRange(newPos, newPos);
-      onCodeChanged();
-    }
-
-    // Input, cursor & mobile keyboard listeners
-    codeInput.addEventListener("beforeinput", (e) => {
-      const force = e.inputType === "insertFromPaste" || e.inputType === "insertLineBreak" || e.inputType === "deleteByCut";
-      pushUndo(force);
-    });
-    function onCursorMaybeMoved() {
-      if (activeView !== "code") return;
-      scheduleCursorRefresh();
-    }
-
-    codeInput.addEventListener("input", () => {
-      onCodeChanged();
-      updateAutocomplete();
-      scheduleCursorRefresh();
-    });
-    codeInput.addEventListener("compositionstart", onCursorMaybeMoved);
-    codeInput.addEventListener("compositionupdate", onCursorMaybeMoved);
-    codeInput.addEventListener("compositionend", () => {
-      updateCursorUI();
-      scheduleEditorSync(false, true);
-      scheduleCursorRefresh();
-    });
-    codeInput.addEventListener("select", onCursorMaybeMoved);
-    codeInput.addEventListener("selectionchange", onCursorMaybeMoved);
-    codeInput.addEventListener("click", () => { updateCursorUI(); hideAutocomplete(); scheduleCursorRefresh(); });
-    codeInput.addEventListener("touchend", scheduleCursorRefresh, { passive: true });
-    codeInput.addEventListener("touchcancel", scheduleCursorRefresh, { passive: true });
-    codeInput.addEventListener("pointerup", scheduleCursorRefresh, { passive: true });
-    codeInput.addEventListener("pointercancel", scheduleCursorRefresh, { passive: true });
-    codeInput.addEventListener("mouseup", scheduleCursorRefresh, { passive: true });
-    codeInput.addEventListener("keyup", () => {
-      updateCursorUI();
-      ensureCursorVisible();
-      scheduleCursorRefresh();
-    });
-    codeInput.addEventListener("focus", () => {
-      if (window.innerWidth <= 520) appShell.classList.add("typing-mode");
-      startCursorWatcher();
-    });
-    codeInput.addEventListener("blur", () => {
-      setTimeout(() => {
-        if (document.activeElement !== codeInput) {
-          appShell.classList.remove("typing-mode");
-          hideAutocomplete();
-        }
-      }, 120);
-    });
-    document.addEventListener("selectionchange", () => {
-      if (activeView === "code" && document.activeElement === codeInput) updateCursorUI();
-      onCursorMaybeMoved();
-    });
-    // Selection-handle drags are native UI and may not bubble touchend/pointerup
-    // through the textarea; capture them on the document as well.
-    ["touchend", "touchcancel", "pointerup", "pointercancel", "mouseup"].forEach((evt) => {
-      document.addEventListener(evt, onCursorMaybeMoved, { capture: true, passive: true });
-    });
-
-    codeInput.addEventListener("keydown", (e) => {
-      // Autocomplete keyboard control
-      if (acItems.length && acPopup.classList.contains("open")) {
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          acIndex = (acIndex + 1) % acItems.length;
-          Array.from(acPopup.children).forEach((el, i) => el.classList.toggle("selected", i === acIndex));
-          ensureAcSelectionVisible();
-          return;
-        }
-        if (e.key === "ArrowUp") {
-          e.preventDefault();
-          acIndex = (acIndex - 1 + acItems.length) % acItems.length;
-          Array.from(acPopup.children).forEach((el, i) => el.classList.toggle("selected", i === acIndex));
-          ensureAcSelectionVisible();
-          return;
-        }
-        if (e.key === "Tab" || e.key === "Enter") {
-          e.preventDefault();
-          acceptAutocomplete(acItems[acIndex]);
-          return;
-        }
-        if (e.key === "Escape") {
-          e.preventDefault();
-          hideAutocomplete();
-          return;
-        }
+    // Autocomplete keyboard control (capture phase, before CodeMirror keymaps)
+    cmHost.addEventListener("keydown", (e) => {
+      if (!acItems.length || !acPopup.classList.contains("open")) return;
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault(); e.stopPropagation();
+        acIndex = (acIndex + 1) % acItems.length;
+        Array.from(acPopup.children).forEach((el, i) => el.classList.toggle("selected", i === acIndex));
+        ensureAcSelectionVisible();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault(); e.stopPropagation();
+        acIndex = (acIndex - 1 + acItems.length) % acItems.length;
+        Array.from(acPopup.children).forEach((el, i) => el.classList.toggle("selected", i === acIndex));
+        ensureAcSelectionVisible();
+      } else if (e.key === "Tab" || e.key === "Enter") {
+        e.preventDefault(); e.stopPropagation();
+        acceptAutocomplete(acItems[acIndex]);
+      } else if (e.key === "Escape") {
+        e.preventDefault(); e.stopPropagation();
+        hideAutocomplete();
       }
-
-      // Shortcuts
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) $("#btn-redo").click();
-        else $("#btn-undo").click();
-        return;
-      }
-      if (mod && e.key.toLowerCase() === "y") {
-        e.preventDefault();
-        $("#btn-redo").click();
-        return;
-      }
-      if (mod && e.key === "/") {
-        e.preventDefault();
-        toggleComment();
-        return;
-      }
-      if (mod && e.key.toLowerCase() === "d") {
-        e.preventDefault();
-        duplicateLine();
-        return;
-      }
-      if (mod && e.key.toLowerCase() === "g") {
-        e.preventDefault();
-        openGotoBar();
-        return;
-      }
-      if (e.altKey && e.key === "ArrowUp") {
-        e.preventDefault();
-        moveLine(-1);
-        return;
-      }
-      if (e.altKey && e.key === "ArrowDown") {
-        e.preventDefault();
-        moveLine(1);
-        return;
-      }
-      if (e.key === "Tab") {
-        e.preventDefault();
-        if (e.shiftKey) indentSelection(true);
-        else if (codeInput.selectionStart !== codeInput.selectionEnd) indentSelection(false);
-        else insertToken("  ");
-        return;
-      }
-
-      const start = codeInput.selectionStart;
-      const end = codeInput.selectionEnd;
-      const val = codeInput.value;
-
-      // Smart Backspace: delete matching empty pair
-      const pairs = { "(": ")", "{": "}", "[": "]", '"': '"', "'": "'" };
-      if (e.key === "Backspace" && start === end && start > 0) {
-        if (pairs[val[start - 1]] && val[start] === pairs[val[start - 1]]) {
-          e.preventDefault();
-          pushUndo(true);
-          codeInput.value = val.slice(0, start - 1) + val.slice(start + 1);
-          codeInput.setSelectionRange(start - 1, start - 1);
-          onCodeChanged();
-          return;
-        }
-      }
-
-      // Overtype closing bracket/quote
-      if ((e.key === ")" || e.key === "}" || e.key === "]" || e.key === '"' || e.key === "'") && start === end && val[start] === e.key) {
-        e.preventDefault();
-        codeInput.setSelectionRange(start + 1, start + 1);
-        updateCursorUI();
-        return;
-      }
-
-      // Auto-close or wrap selection
-      if (pairs[e.key]) {
-        e.preventDefault();
-        pushUndo(true);
-        if (start !== end) {
-          const selected = val.slice(start, end);
-          codeInput.value = val.slice(0, start) + e.key + selected + pairs[e.key] + val.slice(end);
-          codeInput.setSelectionRange(start + 1, end + 1);
-        } else {
-          codeInput.value = val.slice(0, start) + e.key + pairs[e.key] + val.slice(start);
-          codeInput.setSelectionRange(start + 1, start + 1);
-        }
-        onCodeChanged();
-        return;
-      }
-
-      // Smart Enter with auto-indent
-      if (e.key === "Enter") {
-        const lineStart = val.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
-        const currentLine = val.slice(lineStart, start);
-        const indent = (currentLine.match(/^(\s*)/) || ["", ""])[1];
-        const extra = /\b(then|do|function\s*\(.*\)|repeat|else)\s*$/.test(currentLine) || /[\{\(\[]\s*$/.test(currentLine) ? "  " : "";
-        if (indent || extra) {
-          e.preventDefault();
-          insertToken("\n" + indent + extra);
-        }
-      }
-    });
-
-    codeScroll.addEventListener("scroll", () => {
-      if (scrollRaf) return;
-      scrollRaf = requestAnimationFrame(() => {
-        scrollRaf = 0;
-        updateHScroll();
-        if (acPopup.classList.contains("open")) positionAutocomplete();
-      });
-    }, { passive: true });
-
-    // Textarea must never scroll internally, otherwise glyphs drift away from the highlight layer.
-    codeInput.addEventListener("scroll", () => {
-      if (codeInput.scrollTop !== 0) codeInput.scrollTop = 0;
-      if (codeInput.scrollLeft !== 0) codeInput.scrollLeft = 0;
-    }, { passive: true });
-
-    // Custom horizontal scrollbar handling
-    function endHScrollDrag() {
-      if (!hscrollDrag) return;
-      hscrollDrag = null;
-      hscroll.classList.remove("dragging");
-    }
-    hscroll.addEventListener("pointerdown", (e) => {
-      if (!hscroll.classList.contains("open")) return;
-      e.preventDefault();
-      const trackRect = hscroll.getBoundingClientRect();
-      const thumbRect = hscrollThumb.getBoundingClientRect();
-      const usable = Math.max(1, trackRect.width - 8 - thumbRect.width);
-      const maxScroll = Math.max(0, codeScroll.scrollWidth - codeScroll.clientWidth);
-      const ratio = maxScroll / usable;
-      if (e.target !== hscrollThumb) {
-        const clickX = e.clientX - trackRect.left - 4;
-        const targetThumbX = Math.max(0, Math.min(usable, clickX - thumbRect.width / 2));
-        codeScroll.scrollLeft = targetThumbX * ratio;
-        updateHScroll();
-      }
-      hscrollDrag = { startX: e.clientX, startScroll: codeScroll.scrollLeft, ratio };
-      hscroll.classList.add("dragging");
-      try { hscroll.setPointerCapture(e.pointerId); } catch {}
-    });
-    hscroll.addEventListener("pointermove", (e) => {
-      if (!hscrollDrag) return;
-      e.preventDefault();
-      codeScroll.scrollLeft = hscrollDrag.startScroll + (e.clientX - hscrollDrag.startX) * hscrollDrag.ratio;
-      updateHScroll();
-    });
-    hscroll.addEventListener("pointerup", endHScrollDrag);
-    hscroll.addEventListener("pointercancel", endHScrollDrag);
-    hscroll.addEventListener("lostpointercapture", endHScrollDrag);
+    }, true);
 
     // Quick token strip: horizontal wheel + edge fades
     quickTokens.addEventListener("scroll", updateQuickFades, { passive: true });
@@ -2708,26 +1737,8 @@ return {
       }
     }, { passive: false });
 
-    // Clicking a line number jumps to that line
-    gutter.addEventListener("click", (e) => {
-      const gn = e.target && e.target.closest ? e.target.closest(".gn") : null;
-      if (!gn) return;
-      const ln = parseInt(gn.dataset.line || gn.textContent, 10);
-      if (Number.isFinite(ln)) jumpToLine(ln);
-    });
-
     function insertToken(tok) {
-      pushUndo(true);
-      const start = codeInput.selectionStart;
-      const end = codeInput.selectionEnd;
-      const val = codeInput.value;
-      codeInput.value = val.slice(0, start) + tok + val.slice(end);
-      let cursor = start + tok.length;
-      if (tok === "()" || tok === "{}" || tok === "[]" || tok === '""') cursor = start + 1;
-      else if (tok === "if  then") cursor = start + 3;
-      codeInput.focus();
-      codeInput.setSelectionRange(cursor, cursor);
-      onCodeChanged();
+      if (cm) cm.insertToken(tok);
     }
 
     // Token chips insert on tap only (a swipe scrolls the strip instead of inserting)
@@ -2748,7 +1759,7 @@ return {
     });
 
     $("#btn-kb-hide").addEventListener("click", () => {
-      codeInput.blur();
+      if (cm) cm.blur();
       appShell.classList.remove("typing-mode");
     });
     $("#btn-indent").addEventListener("pointerdown", (e) => { e.preventDefault(); indentSelection(false); });
@@ -2759,16 +1770,16 @@ return {
 
     $("#btn-copy-code").addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(codeInput.value);
+        await navigator.clipboard.writeText(cm.getDoc());
         showToast("Copied to clipboard");
       } catch {
-        codeInput.select();
+        if (cm) cm.selectAll();
         showToast("Selected code — copy manually");
       }
     });
 
     $("#btn-save").addEventListener("click", () => {
-      state.buffers[state.activeFile] = codeInput.value;
+      state.buffers[state.activeFile] = cm.getDoc();
       dirtyFiles.delete(state.activeFile);
       persistWorkspace();
       updateSaveIndicator();
@@ -2815,7 +1826,7 @@ return {
       showToast("Exported JSON snapshot");
     });
     $("#btn-export-file").addEventListener("click", () => {
-      downloadBlob(state.activeFile.split("/").pop(), codeInput.value);
+      downloadBlob(state.activeFile.split("/").pop(), cm.getDoc());
       showToast(`Downloaded ${state.activeFile}`);
     });
     $("#btn-reset-workspace").addEventListener("click", () => {
@@ -2846,7 +1857,7 @@ return {
       if (EMBEDDED) switchView("code");
       return true;
     };
-    window.__pluseGetDocument = () => ({ path: state.activeFile, content: codeInput.value });
+    window.__pluseGetDocument = () => ({ path: state.activeFile, content: cm ? cm.getDoc() : "" });
 
     // Console logs with level filtering
     function nowStamp() { return new Date().toTimeString().slice(0, 8); }
@@ -3052,10 +2063,12 @@ return {
       } else {
         stopLoop();
         if (viewName === "code") {
-          syncEditorLayout(true);
           revealActiveTab();
-          scheduleCursorRefresh();
-          requestAnimationFrame(() => { updateHScroll(); updateQuickFades(); });
+          updateCursorUI();
+          requestAnimationFrame(() => {
+            if (cm) cm.requestMeasure();
+            updateQuickFades();
+          });
         }
       }
     }
@@ -3119,26 +2132,26 @@ return {
     document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchView(btn.dataset.view)));
     $("#top-run-btn").addEventListener("click", () => switchView("run"));
 
-    // Keep editor metrics exact across viewport/keyboard/window-size changes
-    let lastScrollW = 0;
-    let lastScrollH = 0;
+    // Keep CodeMirror metrics in sync across viewport/keyboard/window-size changes
+    let lastHostW = 0;
+    let lastHostH = 0;
     function handleEditorResize() {
       if (activeView !== "code") return;
-      const w = codeScroll.clientWidth;
-      const h = codeScroll.clientHeight;
-      if (w === lastScrollW && h === lastScrollH) return;
-      lastScrollW = w;
-      lastScrollH = h;
-      // Force=true re-measures wrapped line heights and content width for the new viewport.
-      scheduleEditorSync(true, document.activeElement === codeInput);
-      scheduleCursorRefresh();
+      const w = cmHost.clientWidth;
+      const h = cmHost.clientHeight;
+      if (w === lastHostW && h === lastHostH) return;
+      lastHostW = w;
+      lastHostH = h;
+      if (cm) cm.requestMeasure();
+      updateCursorUI();
+      if (acPopup.classList.contains("open")) positionAutocomplete();
     }
     if (typeof ResizeObserver !== "undefined") {
-      new ResizeObserver(handleEditorResize).observe(codeScroll);
+      new ResizeObserver(handleEditorResize).observe(cmHost);
     }
     window.addEventListener("resize", () => {
-      lastScrollW = 0;
-      lastScrollH = 0;
+      lastHostW = 0;
+      lastHostH = 0;
       handleEditorResize();
       if (activeView === "run") resizeCanvas();
       updateQuickFades();
@@ -3146,8 +2159,8 @@ return {
     });
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", () => {
-        lastScrollW = 0;
-        lastScrollH = 0;
+        lastHostW = 0;
+        lastHostH = 0;
         handleEditorResize();
         requestAnimationFrame(() => { if (acPopup.classList.contains("open")) positionAutocomplete(); });
       });
@@ -3156,29 +2169,44 @@ return {
       clearTimeout(persistTimer);
       persistTimer = null;
       persistWorkspace();
-      stopCursorWatcher();
     });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         clearTimeout(persistTimer);
         persistTimer = null;
         persistWorkspace();
-        stopCursorWatcher();
-      } else if (activeView === "code") {
-        startCursorWatcher();
+      } else if (activeView === "code" && cm) {
+        cm.requestMeasure();
       }
     });
 
-    // Init
+    // Init — CodeMirror owns the editor DOM/state from here on.
     appendLog("ok", "lua_lint: 5/5 passed (luajit -bl)");
     appendLog("warn", "runner: LÖVE native pending CI build");
     appendLog("info", "simulation idle until Run tab opened");
+    cm = PluseCM.create(cmHost, {
+      wordWrap: Boolean(state.wordWrap),
+      initialDoc: state.buffers[state.activeFile] || "",
+      initialLang: fileExtLower(state.activeFile),
+      onUpdate: onEditorUpdate,
+      onGutterClick: (ln) => jumpToLine(ln),
+      onGoto: () => openGotoBar(),
+      onScroll: () => {
+        if (acPopup.classList.contains("open")) positionAutocomplete();
+      },
+    });
+    window.__pluseCm = cm;
+    applyEditorPrefs();
     openFile(state.activeFile);
     suppressHostFileNotify = false;
     persistWorkspace();
     updateQuickFades();
-    startCursorWatcher();
-    requestAnimationFrame(() => { updateHScroll(); updateQuickFades(); });
+    requestAnimationFrame(() => {
+      if (cm) cm.requestMeasure();
+      updateQuickFades();
+      window.PluseEditor?.notifyHost?.("ready", { engine: "codemirror6", version: "0.1.2" });
+      window.__plusePerf.readyAt = Date.now();
+    });
   </script>
 </body>
 </html>

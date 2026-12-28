@@ -1,0 +1,40 @@
+name: Editor Tests (CodeMirror 6)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "editor/**"
+      - "tools/bundle_editor.py"
+      - "tools/editor_cm_test.cjs"
+      - "app/assets/editor/**"
+      - ".github/workflows/editor-tests.yml"
+  pull_request:
+    paths:
+      - "editor/**"
+      - "tools/bundle_editor.py"
+      - "tools/editor_cm_test.cjs"
+      - "app/assets/editor/**"
+      - ".github/workflows/editor-tests.yml"
+
+jobs:
+  editor-jsdom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install editor test dependencies
+        working-directory: editor
+        run: npm install --no-audit --no-fund
+      - name: Rebuild offline bundles from source
+        run: python3 tools/bundle_editor.py
+      - name: Ensure committed bundles are in sync
+        run: |
+          git diff --exit-code -- editor/pluse-studio-preview.html app/assets/editor/index.html
+      - name: Syntax check editor bridge
+        run: node --check editor/src/editor-bridge.js
+      - name: Run editor regression suite (jsdom)
+        run: node tools/editor_cm_test.cjs

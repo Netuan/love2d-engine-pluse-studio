@@ -1,17 +1,24 @@
 {
   "name": "pluse-studio-editor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "CodeMirror 6 Lua editor bundle with Tokyo Night theme for Pluse Studio WebView",
   "type": "module",
   "scripts": {
-    "build": "node -e \"console.log('Install codemirror deps with pnpm after approval to bundle CM6; offline shell is ready at index.html')\""
+    "build": "esbuild src/pluse-codemirror.js --bundle --format=iife --global-name=PluseCM --minify --target=es2019 --banner:js='/* Pluse Studio CodeMirror 6 bundle (MIT licensed deps: CodeMirror, Lezer). Built offline; see editor/package.json. */' --outfile=vendor/pluse-codemirror.js"
   },
   "dependencies": {
-    "@codemirror/commands": "^6.7.1",
-    "@codemirror/language": "^6.10.6",
-    "@codemirror/legacy-modes": "^6.4.2",
-    "@codemirror/state": "^6.4.1",
-    "@codemirror/view": "^6.35.0"
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0"
   }
 }

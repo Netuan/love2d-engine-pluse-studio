@@ -1,6 +1,6 @@
 # PLAN — Love2D Engine · Pluse Studio
 
-> Cập nhật: 27/12/2026. Tài liệu kế hoạch dự án (chưa phải code).
+> Cập nhật: 28/12/2026. Tài liệu kế hoạch dự án (chưa phải code).
 
 ## 1. Mục tiêu và các quyết định đã chốt
 
@@ -70,12 +70,12 @@ GitHub repo (mỗi project)
 - Đã kiểm chứng thực tế local: `tools/lua_lint.py` (5/5 file, 0 lỗi, 0 cảnh báo), `tools/run_lua_tests.lua` (5/5 pass trên cả LuaJIT và Lua 5.1), `editor/src/editor-bridge.js` + JS trong `editor/index.html` pass `node --check`.
 - **Chưa kiểm chứng được do thiếu SDK/token:** `flutter analyze`/build APK/IPA, LÖVE native runner, và các API GitHub live.
 - **Khai tử GitHub Models (kiểm chứng 27/12/2026):** `docs.github.com/github-models` + GitHub Changelog 30/07/2026 xác nhận GitHub Models đã retired hoàn toàn (playground, model catalog, inference API, BYOK). Đã bỏ khỏi kế hoạch AI; người dùng đã chốt **OpenRouter mặc định + BYOK presets**.
-- **Quyết định editor (27/12/2026):** dùng editor prototype hiện tại (`editor/index.html`, 0 dependency, chạy ngay trong WebView/offline preview) cho MVP; **CodeMirror 6 chỉ thay thế sau khi test bàn phím/IME trên máy Android thật qua APK** (overlay textarea có rủi ro với Gboard/IME). Đã tối ưu hiệu năng prototype: highlight tăng dần theo dòng, gutter tăng dần, bỏ đo layout khi tắt word wrap, quét autocomplete có giới hạn, không rebuild tab mỗi phím; bằng chứng smoke test jsdom ghi trong `docs/phase0-results.md`.
+- **Quyết định editor (28/12/2026):** rebuild editor từ đầu trên **CodeMirror 6** (`editor/src/pluse-codemirror.js`, bundle offline `editor/vendor/pluse-codemirror.js`) vì overlay textarea + gutter/highlight tự vẽ bị lệch caret/active-line/status trên WebView Android (lỗi vẫn còn ở v0.1.1). CM6 sở hữu duy nhất caret, selection, active-line, gutter, word wrap, undo/redo, IME; Flutter WebView chỉ còn file tabs + editor + status + quick bar. Regression `tools/editor_cm_test.cjs`: 23/23 PASS; workflow `editor-tests.yml` kiểm tra bundle + test; APK v0.1.2 build/release qua CI (bằng chứng trong `docs/phase0-results.md` mục 4.6).
 - **GitHub auth (hướng dẫn người dùng):** cần `gh auth login` (device flow) hoặc fine-grained PAT quyền Contents/Workflows (và Administration nếu tạo repo bằng token) trước khi push/probe thật.
 
 ### Phase 1 — Lõi app (chưa AI)
 - [ ] Flutter app: danh sách project, tạo/mở project gắn GitHub repo.
-- [ ] Editor Lua (CodeMirror 6), lưu file → commit/push; xử lý conflict bằng diff.
+- [ ] Editor Lua (CodeMirror 6), lưu file → commit/push; xử lý conflict bằng diff. *(Nền CodeMirror 6 + test 23/23 đã xong 28/12/2026; còn lưu/commit lên GitHub + xử lý conflict bằng diff)*
 - [ ] Bấm Run → màn hình game LÖVE native, Back trả về Flutter; hiện log/lỗi.
 - [ ] Presence file-level + soft lock giữa 2 tài khoản.
 - [ ] Tool layer cơ bản (`list/read/write/run/log`).

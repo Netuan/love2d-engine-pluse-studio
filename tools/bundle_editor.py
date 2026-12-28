@@ -13,6 +13,12 @@ EDITOR = ROOT / "editor"
 def main() -> None:
     html = (EDITOR / "index.html").read_text(encoding="utf-8")
     bridge = (EDITOR / "src" / "editor-bridge.js").read_text(encoding="utf-8")
+    cm6 = (EDITOR / "vendor" / "pluse-codemirror.js").read_text(encoding="utf-8")
+
+    cm_marker = '<script src="vendor/pluse-codemirror.js"></script>'
+    if cm_marker not in html:
+        raise SystemExit(f"Không tìm thấy {cm_marker} trong editor/index.html")
+    html = html.replace(cm_marker, f"<script>\n{cm6}\n  </script>")
 
     marker = '<script src="src/editor-bridge.js"></script>'
     if marker not in html:

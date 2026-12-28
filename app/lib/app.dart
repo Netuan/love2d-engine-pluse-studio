@@ -113,7 +113,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      'main · $_activeFile · v0.1.1',
+                      'main · $_activeFile · v0.1.2',
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: TokyoNightColors.comment),
                     ),

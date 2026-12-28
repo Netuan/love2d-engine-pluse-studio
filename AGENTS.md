@@ -6,13 +6,15 @@ description: "Bối cảnh, quyết định đã chốt và luật làm việc c
 
 Bạn là coding agent làm việc trong dự án này (ưu tiên **Gemini Helium** để xây nền). Trao đổi với người dùng bằng tiếng Việt, ngắn gọn, thực tế.
 
-## 0. Trạng thái hiện tại (27/12/2026)
+## 0. Trạng thái hiện tại (28/12/2026)
 
-- Đã có tài liệu: `PLAN.md`, `AGENTS.md`, `NEXT_FOR_HELIUM.md`, `handoff.html` (bản HTML tổng hợp, tạo bằng `tools/build_handoff.py`).
-- Đã có scaffold: `app/` (Flutter UI shell + services), `editor/` (HTML/CSS/JS + bản tự chứa `editor/pluse-studio-preview.html`), `native/template/` (LÖVE template), `tools/` (lint/test/probe/build), `.github/workflows/` (lua-ci, flutter-android, flutter-ios), `docs/`, `.pluse/project.json`.
-- Chưa có: GitHub repo remote / `gh` chưa login; `docs/phase0-results.md`; nhúng LÖVE native thật (runner mới là mock); git repo riêng của dự án.
-- Máy AntiGem hiện có: `lua`, `luajit`, `node`, `npm`, `python3`, `git`, `gh`. **Chưa có**: `flutter`, `dart`, `java`, Android SDK, `love` → build APK/IPA qua GitHub Actions CI.
-- Việc cần làm trước: hoàn tất bằng chứng **Phase 0** (xem `NEXT_FOR_HELIUM.md` mục "Việc tiếp theo" B1–B6) rồi mới sang Phase 1. **KHÔNG** triển khai Phase 4 multi-agent khi người dùng chưa yêu cầu.
+- Đã có tài liệu: `PLAN.md`, `AGENTS.md`, `NEXT_FOR_HELIUM.md`, `docs/phase0-results.md`, `handoff.html` (bản HTML tổng hợp, tạo bằng `tools/build_handoff.py`).
+- Đã có repo GitHub private `Netuan/love2d-engine-pluse-studio` (remote `origin`, nhánh `main` đã push); `gh` đã đăng nhập (account `Netuan`).
+- Đã có scaffold + CI: `app/` (Flutter UI shell + services), `editor/` (CodeMirror 6: source `editor/src/pluse-codemirror.js`, bundle offline `editor/vendor/pluse-codemirror.js`, bản tự chứa `editor/pluse-studio-preview.html`), `native/template/` (LÖVE template), `tools/` (lint/test/probe/build + `editor_cm_test.cjs`), `.github/workflows/` (lua-ci, editor-tests, flutter-android, flutter-ios), `docs/`, `.pluse/project.json`.
+- **Editor đã rebuild trên CodeMirror 6 (28/12/2026):** CM sở hữu caret/selection/active-line/gutter/wrap/IME (bỏ hẳn overlay textarea + gutter tự vẽ); Flutter WebView chỉ render file tabs + editor + status + quick bar. Regression jsdom `tools/editor_cm_test.cjs`: 23/23 PASS; workflow `editor-tests.yml` chạy test + kiểm tra bundle đồng bộ. Bản v0.1.1 đã phát hành; v0.1.2 build/release qua CI (bằng chứng trong `docs/phase0-results.md`).
+- Chưa có: nhúng LÖVE native thật (runner mới là mock); xác nhận UI trên máy thật với APK v0.1.2; API key OpenRouter thật (chờ key); test presence 2 tài khoản thật (chờ collaborator).
+- Máy AntiGem hiện có: `lua`, `luajit`, `node`, `npm`, `python3`, `git`, `gh`. **Chưa có**: `flutter`, `dart`, `java`, Android SDK, `love`, browser → build APK/IPA qua GitHub Actions CI; test bằng chứng UI cần người dùng cài APK thật.
+- Việc cần làm trước: người dùng xác nhận UI editor trên máy thật với APK v0.1.2; sau đó nhúng LÖVE native thật. **KHÔNG** triển khai Phase 4 multi-agent khi người dùng chưa yêu cầu.
 
 ## 1. Mục tiêu & quyết định đã chốt — không tự thay đổi
 
