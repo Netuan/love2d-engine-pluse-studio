@@ -306,8 +306,12 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
   - `NODE_PATH=... node tools/editor_cm_test.cjs` → **23 passed, 0 failed**.
   - `node --check editor/src/editor-bridge.js` OK; `python3 tools/lua_lint.py` + `luajit/lua5.1 tools/run_lua_tests.lua` vẫn PASS (chạy lại trước khi release).
 - **Dấu hiệu nhận biết bản cài:** AppBar `main · main.lua · v0.1.2`; tab Sync có mục `Pluse Studio v0.1.2 / Editor CodeMirror 6 (v4)`.
-- **CI/APK/release v0.1.2:** (cập nhật sau khi CI chạy xong).
-- **Chưa xác nhận trên máy thật:** môi trường AntiGem không có browser/emulator; cần người dùng cài APK v0.1.2 và kiểm tra lại thao tác chạm/kéo caret, bàn phím Gboard.
+- **CI/APK/release v0.1.2 (đã kiểm tra):**
+  - Workflow `Editor Tests (CodeMirror 6)` run **52298985213 success**: `npm install` deps editor, `bundle_editor.py` tạo lại bundle, `git diff --exit-code` xác nhận bundle commit khớp source, `node --check editor/src/editor-bridge.js`, `node tools/editor_cm_test.cjs` → 23/23 PASS.
+  - Workflow `Build Android APK` run **52298985230 success** (head `acb45fc`): `flutter analyze` sạch, `Build Release APK` thành công; artifact `pluse-studio-android-release` → `app-release.apk` **20,846,694 bytes** (sha256 `d9a99e2cbc04513adb64baf1490d16848515f96ecd7ed8b8137526c459cf5b7a`).
+  - Kiểm tra APK tải về: 149 entries; `assets/flutter_assets/assets/editor/index.html` **647,177 bytes**, sha256 `1c9c7b08cc1cb1774a3866cebe8e0de71d1736498ce758e2013e85c4c881a21b`, **khớp byte-for-byte** với `app/assets/editor/index.html` trong repo; bên trong có `PluseCM`, `window.__pluseCm = cm`, `id="cm-host"`, `engine: "codemirror6"`, `version: "0.1.2"`, `.cm-activeLine`, `cm-error-gutter`; **không** còn `code-input`, `gutter`, `code-highlight`, `refreshCursorNow`, `startCursorWatcher`, không có `<script src=...>`; có `lib/arm64-v8a/libflutter.so` + `libapp.so`.
+  - Đã tạo GitHub Release **v0.1.2**: https://github.com/Netuan/love2d-engine-pluse-studio/releases/download/v0.1.2/pluse-studio-v0.1.2.apk (asset `pluse-studio-v0.1.2.apk`, 20,846,694 bytes, state `uploaded`, published 2026-12-28T13:01:41Z). Repo là **private** nên tải qua trình duyệt cần đăng nhập GitHub, hoặc CLI: `gh release download v0.1.2 -R Netuan/love2d-engine-pluse-studio -p pluse-studio-v0.1.2.apk`. Đã tải lại bằng `gh release download` và đối chiếu sha256 `d9a99e2c...` khớp APK gốc.
+- **Chưa xác nhận trên máy thật:** môi trường AntiGem không có browser/emulator nên chưa quay được màn hình thật; cần người dùng cài APK v0.1.2 (kiểm tra AppBar hiện `v0.1.2`, tab Sync hiện `Editor CodeMirror 6 (v4)`) và thử lại thao tác chạm/kéo caret, cuộn, gõ với bàn phím Gboard.
 
 ## 5. Việc còn chặn / cần làm tiếp
 
