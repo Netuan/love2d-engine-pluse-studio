@@ -260,6 +260,20 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
   - CI run 52274859685 **success**; artifact `pluse-studio-android-release` → `app-release.apk` **19.71 MB**; kiểm tra trong APK có `countTextLines`, `compositionend`, `clearActiveClasses`, `setSelectionRange(0, 0)`.
   - **Chưa test lại UI trên máy thật** (chờ cài bản mới).
 
+### 4.4. Sửa lỗi highlight không theo dòng đang chọn khi chạm vào code trên Android (28/12/2026)
+
+- **Ảnh chụp lỗi (APK release, bàn phím ảo):** con trỏ native đang ở dòng 25 (`function love.load()`, có handle xanh), nhưng gutter highlight + `.cl.active` + status vẫn đứng ở dòng 21 (`Ln 21, Col 4`).
+- **Nguyên nhân:** WebView/Chrome Android di chuyển caret native khi chạm vào textarea, nhưng `click`/`selectionchange` có thể bắn **trước** khi `selectionStart` cập nhật (hoặc không bắn với cú chạm đặt caret đơn thuần). Trước đó chỉ cập nhật khi `input`/`keyup`/`click`/`selectionchange` nên highlight/status bị kẹt ở vị trí cũ.
+- **Đã sửa (`editor/index.html`):**
+  - `refreshCursorNow()` so sánh `selectionStart/selectionEnd/value.length`; chạy sau `click`/`touchend`/`pointerup`/`mouseup`/`selectionchange` qua `requestAnimationFrame` + timeout 70ms.
+  - Poll nhẹ 80ms khi textarea đang focus (`startCursorWatcher`/`stopCursorWatcher`), dừng khi blur; chỉ gọi `updateCursorUI` + `ensureCursorVisible` khi vị trí con trỏ thực sự đổi.
+  - Gọi `scheduleCursorRefresh()` mỗi khi selection có thể vừa đổi, kể cả trường hợp `click` thấy selection cũ.
+- **Bằng chứng:**
+  - jsdom `cursor_tap_test.cjs`: **7/7 PASS** — đặt dòng 21 (`Ln 21, Col 4`), mô phỏng chạm đổi caret sang dòng 25 **không bắn event nào** → poll cập nhật `Ln 25, Col 4`, active dòng 25 cả gutter + highlight, dòng 21 cũ bị xoá; mô phỏng `click` bắn trước khi selection đổi → delayed refresh vẫn cập nhật đúng dòng 25.
+  - `line_invariant_test.cjs` và `line_sync_test.cjs`: vẫn PASS toàn bộ; `embed_test.cjs` 12/12 PASS.
+  - CI run 52278159266 **success**; `app-release.apk` **19.71 MB**, bên trong có `refreshCursorNow`, `startCursorWatcher`, `compositionend`, `countTextLines`.
+  - **Chưa test lại UI trên máy thật** (chờ cài bản mới).
+
 ## 5. Việc còn chặn / cần làm tiếp
 
 1. **Cài & test APK debug trên máy thật** (artifact ở GitHub Actions run 52107787998) — kiểm tra UI, editor WebView + bàn phím Gboard thật.
