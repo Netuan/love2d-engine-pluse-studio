@@ -278,14 +278,19 @@
       padding: var(--code-pad-top) 0 var(--code-pad-bottom) 0; margin: 0;
       text-align: right; color: var(--comment);
       font-family: var(--font-mono); font-size: var(--code-fs); line-height: var(--code-lh);
+      text-size-adjust: 100%; -webkit-text-size-adjust: 100%;
       user-select: none; -webkit-user-select: none; font-variant-numeric: tabular-nums;
     }
     .editor-surface.hscroll-active .gutter { box-shadow: 6px 0 12px -8px rgba(0,0,0,0.9); }
+    .gutter, .gn, .cl, .code-highlight, .code-input { box-sizing: border-box; }
     .gn {
-      height: var(--code-lh); line-height: var(--code-lh);
-      padding-right: 7px; font-size: 0.86em; opacity: 0.72;
+      height: var(--code-lh); min-height: var(--code-lh); max-height: var(--code-lh);
+      line-height: var(--code-lh); margin: 0; padding: 0 7px 0 0;
+      font-size: 0.86em; opacity: 0.72;
       white-space: nowrap; overflow: hidden; cursor: pointer;
+      text-size-adjust: 100%; -webkit-text-size-adjust: 100%;
     }
+    .code-scroll.wrap-on .gn { height: auto; max-height: none; }
     .gn.active {
       color: var(--fg); font-weight: 700; opacity: 1;
       background: rgba(130,170,255,0.10);
@@ -312,10 +317,13 @@
       color: var(--fg); pointer-events: none; display: block;
     }
     .cl {
-      min-height: var(--code-lh); line-height: var(--code-lh);
+      height: var(--code-lh); min-height: var(--code-lh); max-height: var(--code-lh);
+      line-height: var(--code-lh);
       width: 100%; padding: 0; margin: 0; border: 0; background: transparent;
       white-space: inherit; word-break: inherit; overflow-wrap: inherit;
+      text-size-adjust: 100%; -webkit-text-size-adjust: 100%;
     }
+    .code-scroll.wrap-on .cl { height: auto; max-height: none; }
     .cl.active {
       background: rgba(130,170,255,0.085);
       box-shadow: inset 2px 0 0 rgba(130,170,255,0.7);
@@ -1103,6 +1111,8 @@ return {
     let logFilter = "all";
     let lastLineCount = 0;
     let lastActiveLine = -1;
+    let activeClEl = null;
+    let activeGnEl = null;
     let errorLine = -1;
     let rafId = null;
     let renderScheduled = false;
@@ -1313,7 +1323,8 @@ return {
 
     function getCursorLineInfo() {
       const text = codeInput.value;
-      const pos = codeInput.selectionStart || 0;
+      const rawPos = codeInput.selectionStart;
+      const pos = Math.max(0, Math.min(text.length, Number.isFinite(rawPos) ? rawPos : 0));
       let line = 1;
       for (let i = 0; i < pos; i++) {
         if (text.charCodeAt(i) === 10) line++;
@@ -1322,18 +1333,41 @@ return {
       return { pos, line, col: pos - nl };
     }
 
+    function clearActiveClasses() {
+      if (activeClEl) activeClEl.classList.remove("active");
+      if (activeGnEl) activeGnEl.classList.remove("active");
+      activeClEl = null;
+      activeGnEl = null;
+      // Defensive sweep: never leave a stale active row behind after a partial
+      // DOM update (that was causing the highlighted line number to drift away
+      // from the line actually being edited).
+      const strayCl = codeHighlight.querySelectorAll(".cl.active");
+      for (let i = 0; i < strayCl.length; i++) strayCl[i].classList.remove("active");
+      const strayGn = gutter.querySelectorAll(".gn.active");
+      for (let i = 0; i < strayGn.length; i++) strayGn[i].classList.remove("active");
+    }
+
     function updateActiveClasses(activeLine) {
-      if (lastActiveLine === activeLine) return;
-      const prevCl = codeHighlight.children[lastActiveLine - 1];
-      if (prevCl) prevCl.classList.remove("active");
-      const nextCl = codeHighlight.children[activeLine - 1];
-      if (nextCl) nextCl.classList.add("active");
-
-      const prevGn = gutter.children[lastActiveLine - 1];
-      if (prevGn) prevGn.classList.remove("active");
-      const nextGn = gutter.children[activeLine - 1];
-      if (nextGn) nextGn.classList.add("active");
-
+      const nextCl = codeHighlight.children[activeLine - 1] || null;
+      const nextGn = gutter.children[activeLine - 1] || null;
+      if (nextCl && nextCl === activeClEl && nextGn && nextGn === activeGnEl) {
+        lastActiveLine = activeLine;
+        return;
+      }
+      const alreadySynced =
+        (nextCl ? nextCl === activeClEl : activeClEl === null) &&
+        (nextGn ? nextGn === activeGnEl : activeGnEl === null) &&
+        lastActiveLine === activeLine;
+      if (alreadySynced) return;
+      clearActiveClasses();
+      if (nextCl) {
+        nextCl.classList.add("active");
+        activeClEl = nextCl;
+      }
+      if (nextGn) {
+        nextGn.classList.add("active");
+        activeGnEl = nextGn;
+      }
       lastActiveLine = activeLine;
     }
 
@@ -1354,9 +1388,22 @@ return {
       appliedErrorLine = errorLine;
     }
 
+    function countTextLines(text) {
+      let n = 1;
+      for (let i = 0; i < text.length; i++) {
+        if (text.charCodeAt(i) === 10) n++;
+      }
+      return n;
+    }
+
     function updateCursorUI() {
       const { line, col } = getCursorLineInfo();
       cursorPosEl.textContent = `Ln ${line}, Col ${col}`;
+      // Reconcile line-number rows immediately with the real buffer line count
+      // so the gutter can never lag behind (e.g. after Enter/paste on mobile IME).
+      const lineCount = countTextLines(codeInput.value);
+      if (gutter.children.length !== lineCount) ensureGutter(lineCount);
+      if (codeHighlight.children.length !== lineCount) scheduleEditorSync(true, false);
       updateActiveClasses(line);
     }
 
@@ -1408,6 +1455,7 @@ return {
         renderedLines = lines.slice();
         renderedExt = ext;
         lastActiveLine = -1;
+        activeClEl = null;
         perfStats.fullHighlights++;
         perfStats.linesHighlighted += lineCount;
         applyErrorClasses(true);
@@ -1531,12 +1579,20 @@ return {
 
       // Zero-drift line-by-line highlight DOM (same box metrics as the textarea),
       // patched incrementally so typing only re-tokenizes the changed lines.
-      const hl = syncHighlight(lines, ext, forceGutter);
-      if (hl.full) {
-        const gns = gutter.children;
-        for (let i = 0; i < gns.length; i++) gns[i].classList.remove("active");
-      }
+      let hl = syncHighlight(lines, ext, forceGutter);
       ensureGutter(lineCount);
+      // Hard invariant: highlight rows, gutter rows and the textarea must all
+      // describe the exact same number of lines. If any layer drifted, rebuild
+      // both from scratch instead of leaving stale/missing line numbers.
+      if (codeHighlight.children.length !== lineCount || gutter.children.length !== lineCount) {
+        renderedLines = null;
+        activeClEl = null;
+        activeGnEl = null;
+        lastLineCount = 0;
+        gutter.innerHTML = "";
+        hl = syncHighlight(lines, ext, true);
+        ensureGutter(lineCount);
+      }
       updateActiveClasses(activeLine);
       applyErrorClasses(false);
 
@@ -1571,10 +1627,12 @@ return {
       const cls = codeHighlight.children;
       const gns = gutter.children;
       if (!state.wordWrap) {
-        if (wrapHeightsApplied) {
-          for (let i = 0; i < gns.length; i++) gns[i].style.height = "";
-          wrapHeightsApplied = false;
+        // Always drop stale inline heights (they can survive a wrap toggle or
+        // font-size change and push gutter numbers out of sync with code rows).
+        for (let i = 0; i < gns.length; i++) {
+          if (gns[i].style.height) gns[i].style.height = "";
         }
+        wrapHeightsApplied = false;
       } else if (gns.length === lineCount && cls.length === lineCount) {
         if (hl.full || !wrapHeightsApplied) {
           const heights = new Array(lineCount);
@@ -1731,6 +1789,7 @@ return {
       errorLine = -1;
       hideAutocomplete();
       codeInput.value = state.buffers[path];
+      codeInput.setSelectionRange(0, 0);
       codeInput.scrollTop = 0;
       codeInput.scrollLeft = 0;
       codeScroll.scrollTop = 0;
@@ -2015,6 +2074,7 @@ return {
     function onCodeChanged() {
       state.buffers[state.activeFile] = codeInput.value;
       dirtyFiles.add(state.activeFile);
+      updateCursorUI();
       if (errorLine !== -1) {
         errorLine = -1;
         statusMsg.className = "editor-status-msg";
@@ -2340,6 +2400,10 @@ return {
     codeInput.addEventListener("input", () => {
       onCodeChanged();
       updateAutocomplete();
+    });
+    codeInput.addEventListener("compositionend", () => {
+      updateCursorUI();
+      scheduleEditorSync(false, true);
     });
     codeInput.addEventListener("click", () => { updateCursorUI(); hideAutocomplete(); });
     codeInput.addEventListener("keyup", () => {
