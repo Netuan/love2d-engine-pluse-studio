@@ -36,7 +36,7 @@ class _EditorScreenState extends State<EditorScreen> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(TokyoNightColors.bg)
-      ..loadFlutterAsset('../editor/index.html');
+      ..loadFlutterAsset('assets/editor/index.html');
   }
 
   void _insertToken(String token) {

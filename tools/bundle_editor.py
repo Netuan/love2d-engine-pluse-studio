@@ -22,6 +22,11 @@ def main() -> None:
     out = EDITOR / "pluse-studio-preview.html"
     out.write_text(out_html, encoding="utf-8")
 
+    # Đồng bộ bản tự chứa vào Flutter assets để WebView nạp được từ APK.
+    asset_out = ROOT / "app" / "assets" / "editor" / "index.html"
+    asset_out.parent.mkdir(parents=True, exist_ok=True)
+    asset_out.write_text(out_html, encoding="utf-8")
+
     # Kiểm tra nhanh: không còn tham chiếu file ngoài
     leftovers = [
         line.strip()
