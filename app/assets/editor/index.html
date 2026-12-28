@@ -72,6 +72,13 @@
     .app-shell.run-fullscreen .bottom-nav { display: none; }
     .app-shell.typing-mode .bottom-nav { display: none; }
 
+    /* Embedded mode: Flutter owns top bar, bottom navigation and file list.
+       WebView only renders the code editor (tabs + editor + status + quick bar). */
+    .app-shell.embedded .topbar,
+    .app-shell.embedded .bottom-nav { display: none !important; }
+    .app-shell.embedded .view { display: none !important; }
+    .app-shell.embedded #view-code { display: flex !important; }
+
     /* Compact Pro Top Bar (40px) */
     .topbar {
       height: 40px;
@@ -199,7 +206,7 @@
     }
 
     .tabs-scroll {
-      flex: 1; display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none;
+      flex: 1; min-width: 0; display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none;
     }
     .tabs-scroll::-webkit-scrollbar { display: none; }
 
@@ -600,6 +607,8 @@
   </style>
 </head>
 <body>
+  <script>window.__PLUSE_EMBED__ = true;</script>
+  
   <div class="app-shell" id="app-shell">
     <!-- Top Header (40px) -->
     <header class="topbar">
@@ -961,6 +970,12 @@
         window.__pluseSetDocument(path, content, options);
       }
     },
+    openFile(path) {
+      if (typeof window.__pluseOpenFile === "function") {
+        return window.__pluseOpenFile(path);
+      }
+      return false;
+    },
     getDocument() {
       if (typeof window.__pluseGetDocument === "function") {
         return window.__pluseGetDocument();
@@ -1145,9 +1160,12 @@ return {
     const dirtyFiles = new Set();
     const history = {}; // path -> { undo: [{value,start,end}], redo: [] }
     const logs = [];
+    let suppressHostFileNotify = true;
 
     const $ = (sel) => document.querySelector(sel);
     const appShell = $("#app-shell");
+    const EMBEDDED = Boolean(window.__PLUSE_EMBED__);
+    if (EMBEDDED) appShell.classList.add("embedded");
     const runnerFrame = $("#runner-frame");
     const editorSurface = $("#editor-surface");
     const codeScroll = $("#code-scroll");
@@ -1769,6 +1787,10 @@ return {
       updateUndoRedoButtons();
       updateSaveIndicator();
       if ($("#find-bar").classList.contains("open")) runFind();
+      requestAnimationFrame(revealActiveTab);
+      if (EMBEDDED && !suppressHostFileNotify) {
+        window.PluseEditor?.notifyHost?.("file", { path: state.activeFile });
+      }
     }
 
     function revealActiveTab() {
@@ -2703,6 +2725,12 @@ return {
       state.buffers[path] = content;
       openFile(path);
     };
+    window.__pluseOpenFile = (path) => {
+      if (state.buffers[path] === undefined) return false;
+      openFile(path);
+      if (EMBEDDED) switchView("code");
+      return true;
+    };
     window.__pluseGetDocument = () => ({ path: state.activeFile, content: codeInput.value });
 
     // Console logs with level filtering
@@ -2896,6 +2924,7 @@ return {
     }
 
     function switchView(viewName) {
+      if (EMBEDDED) viewName = "code";
       if (viewName !== "run" && isFullscreenRun) setRunFullscreen(false);
       activeView = viewName;
       document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
@@ -3024,6 +3053,7 @@ return {
     appendLog("warn", "runner: LÖVE native pending CI build");
     appendLog("info", "simulation idle until Run tab opened");
     openFile(state.activeFile);
+    suppressHostFileNotify = false;
     persistWorkspace();
     updateQuickFades();
     requestAnimationFrame(() => { updateHScroll(); updateQuickFades(); });

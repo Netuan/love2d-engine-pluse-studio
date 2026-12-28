@@ -43,6 +43,11 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
     });
   }
 
+  void _onEditorFileChanged(String filePath) {
+    if (filePath == _activeFile) return;
+    setState(() => _activeFile = filePath);
+  }
+
   void _runProject() {
     setState(() => _index = 2);
   }
@@ -62,7 +67,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
       ),
       EditorScreen(
         activeFile: _activeFile,
-        onRunPressed: _runProject,
+        onActiveFileChanged: _onEditorFileChanged,
       ),
       RunnerScreen(
         projectName: _projectName,

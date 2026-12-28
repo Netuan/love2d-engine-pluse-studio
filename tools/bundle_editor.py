@@ -23,9 +23,14 @@ def main() -> None:
     out.write_text(out_html, encoding="utf-8")
 
     # Đồng bộ bản tự chứa vào Flutter assets để WebView nạp được từ APK.
+    # Bản asset bật cờ __PLUSE_EMBED__ để HTML ẩn chrome trùng với Flutter shell.
+    embed_flag = "<script>window.__PLUSE_EMBED__ = true;</script>\n  "
+    if "<body>" not in out_html:
+        raise SystemExit("Không tìm thấy <body> trong editor/index.html")
+    asset_html = out_html.replace("<body>", "<body>\n  " + embed_flag, 1)
     asset_out = ROOT / "app" / "assets" / "editor" / "index.html"
     asset_out.parent.mkdir(parents=True, exist_ok=True)
-    asset_out.write_text(out_html, encoding="utf-8")
+    asset_out.write_text(asset_html, encoding="utf-8")
 
     # Kiểm tra nhanh: không còn tham chiếu file ngoài
     leftovers = [

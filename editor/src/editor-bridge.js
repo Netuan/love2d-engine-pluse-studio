@@ -22,6 +22,12 @@
         window.__pluseSetDocument(path, content, options);
       }
     },
+    openFile(path) {
+      if (typeof window.__pluseOpenFile === "function") {
+        return window.__pluseOpenFile(path);
+      }
+      return false;
+    },
     getDocument() {
       if (typeof window.__pluseGetDocument === "function") {
         return window.__pluseGetDocument();
