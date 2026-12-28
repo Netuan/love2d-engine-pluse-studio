@@ -6,14 +6,14 @@
 
 | Hạng mục | Trạng thái | Ghi chú |
 |---|---|---|
-| P0.0 Git repo riêng | **PARTIAL** | Đã `git init -b main` trong thư mục dự án + commit local; chưa có remote/push (chờ đăng nhập GitHub). |
+| P0.0 Git repo riêng | **PASS** | Repo private `Netuan/love2d-engine-pluse-studio`; `gh auth login` device flow OK (account `Netuan`, scopes `gist,read:org,repo,workflow`); đã push `main`. |
 | P0.1 Môi trường | **PASS (local)** | Có Lua/LuaJIT/Node/Python/git/gh; thiếu Flutter/Dart/Java/Android SDK/love → build qua GitHub Actions. |
 | P0.2 Khung thư mục | **PASS** | `app/`, `editor/`, `native/`, `docs/`, `tools/`, `.github/workflows/`, `.pluse/`. |
-| P0.3 GitHub API (SHA + conflict) | **BLOCKED** | Code & probe dry-run có sẵn; chưa chạy live vì chưa đăng nhập GitHub. |
-| P0.4 Presence + ETag | **BLOCKED** | Chờ token/repo. |
+| P0.3 GitHub API (SHA + conflict) | **PASS** | `verify_phase0.mjs --repo Netuan/love2d-engine-pluse-studio --models`: tạo/sửa/xoá file kèm SHA OK; ghi với SHA cũ bị từ chối HTTP 409. |
+| P0.4 Presence + ETag | **PASS (probe)** | Đã tạo branch `presence` + `presence/Netuan.json`; probe `If-None-Match` nhận `304 Not Modified`. Test 2 account thật vẫn chờ collaborator. |
 | P0.5 AI provider | **PARTIAL** | Đã chốt OpenRouter mặc định + BYOK presets; đã viết `OpenAiCompatibleProvider`; catalog công khai 496 model/18 free đã probe; chưa gọi completion thật (chờ API key). |
-| P0.6 GitHub Actions | **BLOCKED** | Workflow `lua-ci.yml` có sẵn; lint/test pass local; chưa push để xem check run. |
-| P0.7 Flutter + LÖVE native | **BLOCKED** | Runner còn mock; chưa nhúng love-android; chờ CI build APK. |
+| P0.6 GitHub Actions | **PASS (Lua CI)** | `Lua CI (Lint & Unit Tests)` run 52107260207 thành công trên `main` (lint 5 file, test LuaJIT & Lua 5.1). |
+| P0.7 Flutter + LÖVE native | **PARTIAL** | `Build Android APK` run 52107787998 thành công: `flutter analyze` sạch, APK debug 87.1 MB tải về kiểm tra (AndroidManifest + 5 dex + flutter_assets). Runner vẫn mock, **chưa nhúng love-android thật**. |
 
 ## 1. B1 — Kiểm tra local
 
@@ -193,13 +193,28 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
   - Đã xóa `GitHubModelsProvider` (endpoint retired 30/07/2026).
 - **Chưa kiểm chứng:** chưa compile/analyze được do môi trường không có `dart`/`flutter`; chưa gọi completion thật do chưa có `OPENROUTER_API_KEY` (sẽ chạy khi CI hoặc khi có key).
 
-## 4. Git repo riêng
+## 4. Git repo riêng & GitHub live (27/12/2026)
 
-- Đã `git init -b main` tại thư mục dự án (tách khỏi git root home), thêm `.gitignore` (bỏ `.agents/`, `.antigem/`, build/node_modules...), commit local đầu tiên.
-- **Chưa có:** remote GitHub, push, workflow run (chờ người dùng `gh auth login` hoặc PAT).
+- **Auth:** `gh auth login` device flow thành công; tài khoản `Netuan`, scopes `gist, read:org, repo, workflow`; `gh auth setup-git` đã cấu hình credential cho HTTPS.
+- **Repo:** private `Netuan/love2d-engine-pluse-studio` (https://github.com/Netuan/love2d-engine-pluse-studio), nhánh mặc định `main`, đã push code local.
+- **Probe live:** `GITHUB_TOKEN="$(gh auth token)" node tools/verify_phase0.mjs --repo Netuan/love2d-engine-pluse-studio --models`
+  ```
+  [PASS] GitHub auth — login=Netuan
+  [PASS] SHA conflict detection — stale SHA correctly rejected with HTTP 409
+  [PASS] Presence ETag polling — 304 Not Modified saved rate-limit quota
+  [PASS] AI catalog (OpenRouter) — 496 models (18 free) — public, no key needed
+  ```
+  - Đã tạo branch `presence` + commit `presence/Netuan.json`.
+  - Lưu ý: các probe tạo/sửa/xoá file probe để lại commit `[probe] ...` trên `main` (file đã xoá sạch, lịch sử còn commit — chấp nhận được ở Phase 0).
+- **Lua CI:** run 52107260207 `success` — job `lua-verify` pass (lint 5 file, test LuaJIT + Lua 5.1).
+- **Android CI:** run 52107787998 `success` — các bước `flutter pub get`, `flutter analyze` (0 issue), `flutter build apk --debug`, upload artifact đều pass.
+  - Tải artifact `pluse-studio-android-debug` → `app-debug.apk` **87.1 MB**, 151 entries, có `AndroidManifest.xml`, 5 `.dex`, 9 `assets/flutter_assets/*`.
+  - Sửa cần thiết đã làm trong CI: xoá `test/widget_test.dart` mặc định của `flutter create` (tham chiếu `MyApp`), nâng AGP sinh tự động `8.1.0 → 8.2.2` vì `webview_flutter 4.10` kéo `androidx.webkit:1.14.0` yêu cầu AGP ≥ 8.1.1.
+  - **Chưa test APK trên máy thật** (chưa cài/chạy); runner vẫn là mock, chưa nhúng LÖVE native.
 
 ## 5. Việc còn chặn / cần làm tiếp
 
-1. **Người dùng đăng nhập GitHub** (`gh auth login` hoặc PAT) → tạo repo private, push, chạy `node tools/verify_phase0.mjs --repo <owner>/<repo> --models`, xem `lua-ci.yml`, tải artifact APK.
-2. **OpenRouter key** → chạy probe chat/stream thật, ghi kết quả vào đây.
-3. **Nhúng LÖVE native thật** (love-android) + build APK qua CI, test trên máy thật; sau đó test editor WebView với bàn phím thật để quyết định thay CodeMirror 6.
+1. **Cài & test APK debug trên máy thật** (artifact ở GitHub Actions run 52107787998) — kiểm tra UI, editor WebView + bàn phím Gboard thật.
+2. **OpenRouter key** → chạy probe chat/stream thật (`OPENROUTER_API_KEY=... node tools/verify_phase0.mjs --models`), ghi kết quả vào đây.
+3. **Nhúng LÖVE native thật** (love-android) thay runner mock + build APK qua CI, test chạy "Hello Pluse" trên máy thật; sau đó quyết định thay CodeMirror 6 nếu cần.
+4. **Test presence giữa 2 tài khoản thật** (mời collaborator) — probe ETag 1 tài khoản đã pass.

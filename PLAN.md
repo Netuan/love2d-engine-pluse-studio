@@ -56,12 +56,12 @@ GitHub repo (mỗi project)
 ## 4. Lộ trình
 
 ### Phase 0 — Khảo sát & kiểm chứng
-- [ ] Thử GitHub API: OAuth device flow / PAT → tạo repo → ghi file kèm SHA → conflict khi SHA cũ. *(Đã có script `tools/verify_phase0.mjs`; đang chờ đăng nhập `gh auth login` hoặc `GITHUB_TOKEN`)*
-- [ ] Thử branch `presence` + polling ETag giữa 2 tài khoản. *(Đã có code `app/lib/services/github/github_service.dart` + probe trong `tools/verify_phase0.mjs`; chờ repo & token)*
+- [x] Thử GitHub API: OAuth device flow / PAT → tạo repo → ghi file kèm SHA → conflict khi SHA cũ. *(PASS 27/12/2026: repo private `Netuan/love2d-engine-pluse-studio`; probe stale SHA nhận HTTP 409; `gh auth status` scopes `gist,read:org,repo,workflow`)*
+- [x] Thử branch `presence` + polling ETag giữa 2 tài khoản. *(PASS 27/12/2026: tạo branch `presence` + `presence/Netuan.json`; probe gửi `If-None-Match` nhận `304 Not Modified`; phía 2 tài khoản thật vẫn chờ collaborator)*
 - [ ] Chốt + thử AI provider thay GitHub Models (**đã chốt OpenRouter mặc định + BYOK preset**; đã có adapter `OpenAiCompatibleProvider`; chờ API key/OAuth để gọi thử thật streaming/401/429 và ghi bằng chứng)
-- [ ] Thử GitHub Actions: workflow lint + unit test Lua, đọc check run. *(Đã tạo `.github/workflows/lua-ci.yml`; lint + unit test đã pass local trên LuaJIT 2.1 và Lua 5.1.5, chưa push lên GitHub để xem check run)*
-- [ ] Kiểm chứng Flutter + LÖVE native chạy "Hello" trên Android (và iOS qua CI/macOS). *(Chưa có `flutter`/`dart`/`java`/Android SDK/`love` local; đã tạo template `native/template/` và workflow CI)*
-- [ ] Chốt cách build: cài toolchain local hay build APK/IPA bằng GitHub Actions. *(Đề xuất: GitHub Actions CI — đã chuẩn bị `.github/workflows/flutter-android.yml` và `flutter-ios.yml`)*
+- [x] Thử GitHub Actions: workflow lint + unit test Lua, đọc check run. *(PASS 27/12/2026: `Lua CI` run 52107260207 success trên `main`; lint + test LuaJIT & Lua 5.1 pass)*
+- [ ] Kiểm chứng Flutter + LÖVE native chạy "Hello" trên Android (và iOS qua CI/macOS). *(27/12/2026: `flutter analyze` PASS, APK debug build thành công qua CI run 52107787998 — nhưng runner vẫn là mock, chưa nhúng LÖVE native thật)*
+- [x] Chốt cách build: cài toolchain local hay build APK/IPA bằng GitHub Actions. *(Chốt: GitHub Actions CI; APK debug tải về 87.1 MB, 151 entries, có AndroidManifest + 5 dex + flutter_assets)*
 
 ### Ghi nhận tiến độ dựng nền (27/12/2026)
 - Đã kiểm tra môi trường qua `tools/check_env.sh`: có `lua` 5.1.5, `luajit` 2.1, `node` v26.13.1, `pnpm` 12.22.0, `python3` 3.14.10, `git`, `gh` 2.105.0 (chưa login). Thiếu `flutter`, `dart`, `java`, `javac`, `gradle`, `adb`, `love`, `luacheck`, `busted`.
