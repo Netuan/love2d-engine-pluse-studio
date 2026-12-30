@@ -352,3 +352,21 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
 - `tools/editor_cm_test.cjs` (jsdom) chưa chạy local vì thiếu `editor/node_modules` (cần GitHub Actions `editor-tests.yml`).
 - `flutter analyze` / `flutter build apk` chưa chạy local vì thiếu `flutter`/`dart`/Android SDK (cần GitHub Actions `flutter-android.yml`).
 - Chưa test lại trên máy thật Android/Gboard sau bản sửa; chưa nhúng LÖVE native thật.
+
+
+## Build & Release APK v0.1.3 (30/12/2026)
+- Thời gian (UTC): 2026-12-30T06:05:15.656Z
+
+- Commit `460b546` (bump `0.1.3+4`, sửa bug/bàn phím/hiệu năng + nền Phase 1):
+  - `Editor Tests (CodeMirror 6)` run **52690641350 success** (bundle đồng bộ + jsdom regression pass).
+  - `Build Android APK (Pluse Studio)` run **52690641386 failure** ở `flutter analyze`: duy nhất 1 info `prefer_const_constructors` tại `lib/services/tools/tool_layer.dart:129:12`.
+- Commit `795ff0d` (thêm `const ToolResult.fail`):
+  - `Build Android APK (Pluse Studio)` run **52690859032 success** (5m8s): `flutter analyze` sạch, `Build Release APK` thành công.
+- Kiểm tra APK tải về (`pluse-studio-v0.1.3.apk`):
+  - Kích thước: **20,956,531 bytes**, 149 entries, sha256 `8521a1669ac199f3a2a637e45fc149079214471acc29275f6de5f80e7fffe2be`.
+  - `assets/flutter_assets/assets/editor/index.html`: **656,774 bytes**, sha256 `bff1256b1edb1a441d11be251ace22b2e4cd84b0d1d8f488ebb941282e6892db`, khớp byte-for-byte với `app/assets/editor/index.html` trong repo.
+  - Marker xác nhận trong APK: `interactive-widget=resizes-content`, `scheduleAcPosition`, `scheduleEditorResize`, `lastAppliedWrap`, `cachedDoc`, `version: "0.1.3"`, `PluseCM`, `window.__pluseCm = cm`; có `libflutter.so` + `libapp.so`.
+- Đã tạo GitHub Release **v0.1.3**: https://github.com/Netuan/love2d-engine-pluse-studio/releases/tag/v0.1.3
+  - Tải trực tiếp (repo private, cần đăng nhập GitHub): https://github.com/Netuan/love2d-engine-pluse-studio/releases/download/v0.1.3/pluse-studio-v0.1.3.apk
+  - CLI: `gh release download v0.1.3 -R Netuan/love2d-engine-pluse-studio -p pluse-studio-v0.1.3.apk`
+- **Chưa xác nhận trên máy thật:** cần người dùng cài APK v0.1.3 (AppBar hiện `v0.1.3`, tab Sync hiện `Editor CodeMirror 6 (v5 perf/kb)`) và kiểm tra độ mượt + bàn phím Gboard thật. Runner LÖVE vẫn là mock.
