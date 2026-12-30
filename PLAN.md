@@ -5,7 +5,7 @@
 ## 1. Mục tiêu và các quyết định đã chốt
 
 - **Sản phẩm:** app native **Android + iOS** (không phải web) để viết và chạy game LÖVE/Lua trên điện thoại, tích hợp AI viết code và hệ thống đa agent.
-- **Stack:** Flutter (Dart) làm vỏ app; nhúng runtime **LÖVE native** (love-android / love-ios, LÖVE 12.x, giấy phép zlib); HTML/CSS/JS chỉ dùng cho editor (CodeMirror 6) và hiển thị nội dung AI.
+- **Stack:** Flutter (Dart) làm vỏ Pluse Studio; game chạy trong companion app **Pluse Runner** (LÖVE 12.x, Android MVP), nhận project `.love` qua Android Intent; HTML/CSS/JS chỉ dùng cho editor (CodeMirror 6) và hiển thị nội dung AI. Quyết định ngày 30/12/2026, chi tiết tại `docs/LOVE_RUNNER_ARCHITECTURE.md`.
 - **Phân phối:** Android cài APK trực tiếp; iOS xuất IPA ký bằng **eSign**. Chưa lên App Store.
 - **"Server":** dùng **GitHub** thay cho VPS:
   - Mỗi project = 1 GitHub repo private (hoặc folder trong repo chung).
@@ -22,7 +22,7 @@
 Flutter app (Android / iOS)
  ├─ Project & file manager  ── GitHub API (Contents/Git Data, SHA, commit)
  ├─ Editor Lua (WebView CodeMirror 6)
- ├─ Game runner ── MethodChannel ── LÖVE native (Android .so / iOS framework)
+ ├─ Game runner ── MethodChannel + ACTION_SEND ── Pluse Runner (separate APK)
  ├─ AI Chat + quota panel ── Provider adapter (OpenAI-compatible: OpenRouter / BYOK)
  ├─ Presence + soft lock ── branch `presence` (poll 10–15s, ETag)
  └─ Tool layer (list/read/write/patch/run/log/verify) — nền cho AI & agent
@@ -36,7 +36,7 @@ GitHub repo (mỗi project)
 ### Thành phần chính
 
 1. **Flutter shell:** quản lý project, cây file, editor, chat AI, quota, cài đặt, màn hình chạy game.
-2. **LÖVE native:** dùng lại mã nguồn love-android / love-ios, không viết lại engine. MVP mở màn hình game native full-screen; sau nâng lên PlatformView để preview trong editor.
+2. **Pluse Runner:** app companion build từ `love-android`; Studio share archive `.love` bằng content URI read-only. MVP chuyển app full-screen; stdout/stop từ Studio và iOS runner để sau.
 3. **Tool layer:** các hàm thuần `list_files`, `read_file`, `write_file/patch`, `run_game`, `get_logs`, `verify_task`. AI và agent chỉ gọi các hàm này.
 4. **GitHub service:** auth, tạo repo, đọc/ghi file kèm SHA, commit, branch presence, đọc check run của Actions.
 5. **AI service:** provider adapter (OpenAI-compatible) gọi OpenRouter/BYOK, streaming chat, function calling, đếm token/quota theo ngày/model. (GitHub Models đã retired 30/07/2026 — không dùng.)
@@ -60,7 +60,7 @@ GitHub repo (mỗi project)
 - [x] Thử branch `presence` + polling ETag giữa 2 tài khoản. *(PASS 27/12/2026: tạo branch `presence` + `presence/Netuan.json`; probe gửi `If-None-Match` nhận `304 Not Modified`; phía 2 tài khoản thật vẫn chờ collaborator)*
 - [ ] Chốt + thử AI provider thay GitHub Models (**đã chốt OpenRouter mặc định + BYOK preset**; đã có adapter `OpenAiCompatibleProvider`; chờ API key/OAuth để gọi thử thật streaming/401/429 và ghi bằng chứng)
 - [x] Thử GitHub Actions: workflow lint + unit test Lua, đọc check run. *(PASS 27/12/2026: `Lua CI` run 52107260207 success trên `main`; lint + test LuaJIT & Lua 5.1 pass)*
-- [ ] Kiểm chứng Flutter + LÖVE native chạy "Hello" trên Android (và iOS qua CI/macOS). *(27/12/2026: `flutter analyze` PASS, APK debug build thành công qua CI run 52107787998 — nhưng runner vẫn là mock, chưa nhúng LÖVE native thật)*
+- [ ] Kiểm chứng Studio → Pluse Runner companion chạy "Hello" trên Android (iOS qua CI/macOS để sau). *(Flutter shell APK đã có; B5 hai APK + Intent đang chờ CI/device proof)*
 - [x] Chốt cách build: cài toolchain local hay build APK/IPA bằng GitHub Actions. *(Chốt: GitHub Actions CI; APK debug tải về 87.1 MB, 151 entries, có AndroidManifest + 5 dex + flutter_assets)*
 
 ### Ghi nhận tiến độ dựng nền (27/12/2026)
@@ -76,7 +76,7 @@ GitHub repo (mỗi project)
 ### Phase 1 — Lõi app (chưa AI)
 - [ ] Flutter app: danh sách project, tạo/mở project gắn GitHub repo.
 - [ ] Editor Lua (CodeMirror 6), lưu file → commit/push; xử lý conflict bằng diff. *(Nền CodeMirror 6 + test 23/23 đã xong 28/12/2026; còn lưu/commit lên GitHub + xử lý conflict bằng diff)*
-- [ ] Bấm Run → màn hình game LÖVE native, Back trả về Flutter; hiện log/lỗi.
+- [ ] Bấm Run → gửi `.love` qua Intent tới Pluse Runner companion APK; Back quay về Studio. (stdout/lỗi live chưa có trong MVP)
 - [ ] Presence file-level + soft lock giữa 2 tài khoản.
 - [ ] Tool layer cơ bản (`list/read/write/run/log`).
 
@@ -142,5 +142,5 @@ PENDING → WORKING → SELF_CHECK → REVIEW ──PASS──► VERIFIED → D
 ## 8. Việc tiếp theo
 
 1. Chốt cách build (toolchain local hay GitHub Actions CI).
-2. Bắt đầu Phase 0: chốt AI provider thay thế (đề xuất OpenRouter) + GitHub API + LÖVE nhúng.
+2. Bắt đầu Phase 0: chốt AI provider thay thế (đề xuất OpenRouter) + GitHub API + Pluse Runner companion.
 3. Sau khi chốt kết quả Phase 0, bắt tay vào Phase 1.

@@ -1,0 +1,145 @@
+package {{PACKAGE}}
+
+import android.content.ClipData
+import android.content.Intent
+import androidx.core.content.FileProvider
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class MainActivity : FlutterActivity() {
+    private val runnerChannel = "studio.pluse.love/runner"
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, runnerChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getRuntimeStatus" -> result.success(runtimeStatus())
+                    "runProject" -> runProject(call.arguments as? Map<*, *>, result)
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun runtimeStatus(): Map<String, Any> {
+        val installed = try {
+            packageManager.getPackageInfo(RUNNER_PACKAGE, 0)
+            true
+        } catch (_: Exception) {
+            false
+        }
+        return mapOf("ok" to true, "installed" to installed, "packageId" to RUNNER_PACKAGE)
+    }
+
+    private fun runProject(arguments: Map<*, *>?, result: MethodChannel.Result) {
+        val sourceFiles = arguments?.get("files") as? Map<*, *>
+        val entry = (arguments?.get("entry") as? String) ?: "main.lua"
+        if (sourceFiles == null) {
+            fail(result, "Project file map is missing.")
+            return
+        }
+
+        val files = linkedMapOf<String, String>()
+        var totalBytes = 0L
+        for ((rawPath, rawContent) in sourceFiles) {
+            val path = rawPath as? String
+            val content = rawContent as? String
+            if (path == null || content == null || !isSafeProjectPath(path)) {
+                fail(result, "Project contains an invalid file path or value.")
+                return
+            }
+            totalBytes += content.toByteArray(Charsets.UTF_8).size
+            if (totalBytes > MAX_PROJECT_BYTES) {
+                fail(result, "Text project is larger than the 24 MiB launch limit.")
+                return
+            }
+            files[path] = content
+        }
+        if (!files.containsKey(entry)) {
+            fail(result, "Entry file not found: $entry")
+            return
+        }
+
+        val launchId = UUID.randomUUID().toString()
+        val runDir = File(cacheDir, "love_runs").apply { mkdirs() }
+        val loveFile = File(runDir, "$launchId.love")
+        ioExecutor.execute {
+            try {
+                removeExpiredProjects(runDir)
+                ZipOutputStream(BufferedOutputStream(FileOutputStream(loveFile))).use { zip ->
+                    files.toSortedMap().forEach { (path, content) ->
+                        zip.putNextEntry(ZipEntry(path))
+                        zip.write(content.toByteArray(Charsets.UTF_8))
+                        zip.closeEntry()
+                    }
+                }
+                runOnUiThread {
+                    try {
+                        val projectUri = FileProvider.getUriForFile(
+                            this,
+                            "$packageName.lovefiles",
+                            loveFile,
+                        )
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            setPackage(RUNNER_PACKAGE)
+                            type = "application/x-love-game"
+                            putExtra(Intent.EXTRA_STREAM, projectUri)
+                            clipData = ClipData.newUri(contentResolver, "Pluse project", projectUri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(intent)
+                        result.success(mapOf("ok" to true, "sessionId" to launchId))
+                    } catch (error: Exception) {
+                        loveFile.delete()
+                        val message = if (error is android.content.ActivityNotFoundException) {
+                            "Pluse Runner is not installed. Install the companion APK, then try Run again."
+                        } else {
+                            error.message ?: "Could not open Pluse Runner."
+                        }
+                        fail(result, message)
+                    }
+                }
+            } catch (error: Exception) {
+                loveFile.delete()
+                runOnUiThread { fail(result, error.message ?: "Could not package project.") }
+            }
+        }
+    }
+
+    private fun removeExpiredProjects(runDir: File) {
+        val expiry = System.currentTimeMillis() - PROJECT_RETENTION_MS
+        runDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.lastModified() < expiry) file.delete()
+        }
+    }
+
+    private fun isSafeProjectPath(path: String): Boolean {
+        if (path.isBlank() || path.startsWith('/') || path.contains('\\') || path.contains(':')) return false
+        if (path.any { it.code < 0x20 }) return false
+        return path.split('/').all { it.isNotBlank() && it != "." && it != ".." }
+    }
+
+    private fun fail(result: MethodChannel.Result, message: String) {
+        result.success(mapOf("ok" to false, "error" to message))
+    }
+
+    override fun onDestroy() {
+        ioExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val RUNNER_PACKAGE = "studio.pluse.runner"
+        private const val MAX_PROJECT_BYTES = 24L * 1024L * 1024L
+        private const val PROJECT_RETENTION_MS = 24L * 60L * 60L * 1000L
+    }
+}

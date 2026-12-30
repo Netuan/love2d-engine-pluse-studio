@@ -43,16 +43,19 @@ import { tags } from "@lezer/highlight";
 const luaLanguage = StreamLanguage.define(lua);
 
 const tokyoHighlight = HighlightStyle.define([
+  { tag: [tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword], color: "var(--purple)", fontWeight: "700" },
+  { tag: tags.operatorKeyword, color: "var(--purple)" },
   { tag: tags.keyword, color: "var(--purple)", fontWeight: "600" },
+  { tag: tags.self, color: "var(--blue)", fontWeight: "600" },
   { tag: [tags.bool, tags.null], color: "var(--orange)" },
   { tag: [tags.number, tags.integer, tags.float], color: "var(--orange)" },
   { tag: [tags.string, tags.special(tags.string), tags.regexp], color: "var(--green)" },
   { tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--comment)", fontStyle: "italic" },
-  { tag: [tags.standard(tags.variableName), tags.constant(tags.variableName)], color: "var(--cyan)" },
-  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--blue)" },
-  { tag: [tags.propertyName, tags.attributeName], color: "var(--cyan)" },
+  { tag: [tags.constant(tags.variableName), tags.standard(tags.variableName)], color: "var(--cyan)" },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--blue)", fontWeight: "600" },
+  { tag: [tags.definition(tags.variableName), tags.propertyName, tags.attributeName], color: "var(--teal)" },
   { tag: [tags.typeName, tags.className], color: "var(--teal)" },
-  { tag: [tags.definition(tags.variableName), tags.variableName], color: "var(--fg)" },
+  { tag: tags.variableName, color: "var(--fg)" },
   { tag: [tags.operator, tags.punctuation], color: "var(--fg-muted)" },
   { tag: [tags.heading], color: "var(--blue)", fontWeight: "700" },
   { tag: [tags.emphasis], fontStyle: "italic" },

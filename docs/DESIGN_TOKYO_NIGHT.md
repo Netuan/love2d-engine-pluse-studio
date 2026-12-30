@@ -7,8 +7,8 @@
 - **Portrait-first (màn hình dọc):** tối ưu thao tác 1 tay trên điện thoại, nút hành động chính nằm ở vùng ngón cái.
 - **Tối sâu, tương phản cao, chuyên nghiệp:** nền sâu gần đen kiểu OLED (`#0c0e14` / `#11131c`), chữ sáng rõ (`#e4e8f7`), viền mảnh sắc nét (`#282e44` / `#3e4666`), loại bỏ cảm giác mờ/đục.
 - **Hai chế độ Run:**
-  - **Không full (Windowed):** khung game màn hình dọc + thanh điều khiển + console log ngay bên dưới.
-  - **Full màn hình (Fullscreen):** canvas chiếm toàn bộ màn hình, ẩn topbar/bottom nav, chỉ giữ cụm nút nổi tối giản (FPS, Restart, Thu gọn) ở góc trên.
+  - **MVP companion Runner:** Studio đóng gói `.love` và mở Pluse Runner app full-screen; Android Back quay về Studio. Console hiện chỉ ghi launch result, chưa có log live.
+  - Preview Windowed trong Studio cần runtime PlatformView/bridge in-process; chưa thuộc kiến trúc hai APK và không được trình bày như tính năng hoạt động.
 
 ## 2. Bảng màu Tokyo Night Deep (High Contrast)
 
@@ -36,6 +36,6 @@
 ## 3. Mapping vào Code
 
 - Flutter: `app/lib/theme/tokyo_night.dart`
-- Runner Flutter (Windowed + Fullscreen): `app/lib/features/runner/runner_screen.dart`
+- Runner launcher (companion APK): `app/lib/features/runner/runner_screen.dart`; contract chi tiết `docs/LOVE_RUNNER_ARCHITECTURE.md`
 - Editor WebView (CodeMirror 6): `editor/styles/tokyo-night.css`
 - Bản xem trước UI tương tác: `editor/index.html`

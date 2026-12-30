@@ -6,20 +6,20 @@ description: "Bối cảnh, quyết định đã chốt và luật làm việc c
 
 Bạn là coding agent làm việc trong dự án này (ưu tiên **Gemini Helium** để xây nền). Trao đổi với người dùng bằng tiếng Việt, ngắn gọn, thực tế.
 
-## 0. Trạng thái hiện tại (28/12/2026)
+## 0. Trạng thái hiện tại (30/12/2026)
 
 - Đã có tài liệu: `PLAN.md`, `AGENTS.md`, `NEXT_FOR_HELIUM.md`, `docs/phase0-results.md`, `handoff.html` (bản HTML tổng hợp, tạo bằng `tools/build_handoff.py`).
 - Đã có repo GitHub private `Netuan/love2d-engine-pluse-studio` (remote `origin`, nhánh `main` đã push); `gh` đã đăng nhập (account `Netuan`).
 - Đã có scaffold + CI: `app/` (Flutter UI shell + services), `editor/` (CodeMirror 6: source `editor/src/pluse-codemirror.js`, bundle offline `editor/vendor/pluse-codemirror.js`, bản tự chứa `editor/pluse-studio-preview.html`), `native/template/` (LÖVE template), `tools/` (lint/test/probe/build + `editor_cm_test.cjs`), `.github/workflows/` (lua-ci, editor-tests, flutter-android, flutter-ios), `docs/`, `.pluse/project.json`.
 - **Editor đã rebuild trên CodeMirror 6 (28/12/2026):** CM sở hữu caret/selection/active-line/gutter/wrap/IME (bỏ hẳn overlay textarea + gutter tự vẽ); Flutter WebView chỉ render file tabs + editor + status + quick bar. Regression jsdom `tools/editor_cm_test.cjs`: 23/23 PASS; workflow `editor-tests.yml` chạy test + kiểm tra bundle đồng bộ. Đã phát hành APK **v0.1.2** (GitHub Release, CI run Android `52298985230` + Editor Tests `52298985213` success; bằng chứng trong `docs/phase0-results.md` mục 4.6).
-- Chưa có: nhúng LÖVE native thật (runner mới là mock); xác nhận UI trên máy thật với APK v0.1.2; API key OpenRouter thật (chờ key); test presence 2 tài khoản thật (chờ collaborator).
+- Chưa có: build/xác nhận Pluse Runner companion APK và thử chuyển app trên máy Android thật; API key OpenRouter thật (chờ key); test presence 2 tài khoản thật (chờ collaborator).
 - Máy AntiGem hiện có: `lua`, `luajit`, `node`, `npm`, `python3`, `git`, `gh`. **Chưa có**: `flutter`, `dart`, `java`, Android SDK, `love`, browser → build APK/IPA qua GitHub Actions CI; test bằng chứng UI cần người dùng cài APK thật.
-- Việc cần làm trước: người dùng xác nhận UI editor trên máy thật với APK v0.1.2; sau đó nhúng LÖVE native thật. **KHÔNG** triển khai Phase 4 multi-agent khi người dùng chưa yêu cầu.
+- Quyết định Run mới (30/12/2026): **hai APK** — Flutter Studio gửi `.love` bằng Android `ACTION_SEND` tới Pluse Runner riêng (package `studio.pluse.runner`), build từ `love2d/love-android`. Chi tiết + tiêu chí nghiệm thu: `docs/LOVE_RUNNER_ARCHITECTURE.md`. Chưa đánh dấu xong trước CI/device evidence. **KHÔNG** triển khai Phase 4 multi-agent khi người dùng chưa yêu cầu.
 
 ## 1. Mục tiêu & quyết định đã chốt — không tự thay đổi
 
 - **App native Android + iOS**, không phải web app/webview wrapper.
-- **Stack:** Flutter (Dart) làm vỏ app; nhúng **LÖVE native** (love-android / love-ios, LÖVE 12.x, zlib); editor Lua dùng **CodeMirror 6** trong WebView; HTML/CSS/JS chỉ dùng cho editor và hiển thị nội dung AI.
+- **Stack:** Flutter (Dart) làm vỏ Studio; LÖVE 12.x chạy trong companion app Pluse Runner (Android MVP); editor Lua dùng **CodeMirror 6** trong WebView; HTML/CSS/JS chỉ dùng cho editor và hiển thị nội dung AI.
 - **"Server" = GitHub**, không VPS:
   - Mỗi project = 1 GitHub repo private; đọc/ghi file qua GitHub Contents / Git Data API, luôn gửi kèm `sha` để phát hiện xung đột.
   - Đăng nhập: GitHub OAuth device flow hoặc fine-grained PAT; token lưu secure storage, không hardcode.
@@ -57,5 +57,5 @@ Tóm tắt:
 4. Làm checklist Phase 0 trong `PLAN.md` theo thứ tự P0.0 → P0.8 trong `NEXT_FOR_HELIUM.md`:
    - P0.0 khởi tạo git repo riêng; P0.1 môi trường; P0.2 khung thư mục.
    - P0.3 GitHub API (SHA + conflict), P0.4 presence + ETag, P0.5 AI provider thay thế (đề xuất OpenRouter) + quota, P0.6 Actions lint/test Lua.
-   - P0.7 Flutter + LÖVE native chạy "Hello Pluse" trên Android (iOS làm sau qua CI/macOS) — rủi ro nhất, khởi động sớm.
+   - P0.7 Flutter Studio + Pluse Runner APK trao project `.love` qua Android Intent; nghiệm thu trên máy thật (iOS làm sau qua CI/macOS).
 5. Ghi kết quả + bằng chứng vào `docs/phase0-results.md`, cập nhật `PLAN.md`, rồi mới sang Phase 1.

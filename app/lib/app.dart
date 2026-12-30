@@ -30,16 +30,15 @@ class PortraitWorkspaceShell extends StatefulWidget {
 }
 
 class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
+  final GlobalKey<EditorScreenState> _editorKey = GlobalKey<EditorScreenState>();
   int _index = 1; // Default to Code tab for fast IDE flow.
   String _activeFile = 'main.lua';
   final String _projectName = 'pluse-starter';
-  bool _runnerFullscreen = false;
 
   void _openFile(String filePath) {
     setState(() {
       _activeFile = filePath;
       _index = 1;
-      _runnerFullscreen = false;
     });
   }
 
@@ -52,13 +51,8 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
     setState(() => _index = 2);
   }
 
-  void _setRunnerFullscreen(bool enabled) {
-    setState(() => _runnerFullscreen = enabled);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final hideChrome = _index == 2 && _runnerFullscreen;
     final pages = [
       ProjectsScreen(
         activeProject: _projectName,
@@ -66,22 +60,21 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
         onOpenFile: _openFile,
       ),
       EditorScreen(
+        key: _editorKey,
         activeFile: _activeFile,
         onActiveFileChanged: _onEditorFileChanged,
       ),
       RunnerScreen(
         projectName: _projectName,
-        isActive: _index == 2,
-        onFullscreenChanged: _setRunnerFullscreen,
+        loadProjectFiles: () => _editorKey.currentState?.exportProjectFiles() ??
+            Future<Map<String, String>>.error(StateError('Editor is not mounted.')),
       ),
       const AiChatScreen(),
       const SettingsScreen(),
     ];
 
     return Scaffold(
-      appBar: hideChrome
-          ? null
-          : PreferredSize(
+      appBar: PreferredSize(
               preferredSize: const Size.fromHeight(44),
               child: AppBar(
           bottom: const PreferredSize(
@@ -146,9 +139,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
         ),
       ),
       body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: hideChrome
-          ? null
-          : Container(
+      bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: TokyoNightColors.bgDark,
           border: Border(top: BorderSide(color: TokyoNightColors.border)),

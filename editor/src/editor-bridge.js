@@ -34,6 +34,12 @@
       }
       return null;
     },
+    exportProject() {
+      if (typeof window.__pluseExportProject === "function") {
+        return window.__pluseExportProject();
+      }
+      return null;
+    },
     notifyHost: postToHost,
   };
 })();

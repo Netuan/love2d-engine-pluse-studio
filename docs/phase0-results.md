@@ -370,3 +370,28 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
   - Tải trực tiếp (repo private, cần đăng nhập GitHub): https://github.com/Netuan/love2d-engine-pluse-studio/releases/download/v0.1.3/pluse-studio-v0.1.3.apk
   - CLI: `gh release download v0.1.3 -R Netuan/love2d-engine-pluse-studio -p pluse-studio-v0.1.3.apk`
 - **Chưa xác nhận trên máy thật:** cần người dùng cài APK v0.1.3 (AppBar hiện `v0.1.3`, tab Sync hiện `Editor CodeMirror 6 (v5 perf/kb)`) và kiểm tra độ mượt + bàn phím Gboard thật. Runner LÖVE vẫn là mock.
+
+### Tiếp tục xử lý launcher, theme code và hiệu năng (30/12/2026)
+
+- Ảnh từ APK v0.1.3 xác nhận Run ném `MissingPluginException` vì channel `studio.pluse.love/runner` chưa được đăng ký. Xác nhận lại trong source: `RunnerScreen` gọi MethodChannel nhưng repo chưa có `app/android/` native source (workflow chỉ tạo Flutter mặc định); project/file layer hiện vẫn là scaffold/in-memory, chưa cấp thư mục game thật cho native runtime.
+- Đã khảo sát hướng upstream `love2d/love-android`: upstream hiện xây APK riêng (`assembleNormalRecord`) và runtime cần Android SDK 34 + NDK 26.1.10909125; repo không cung cấp AAR/Flutter plugin có thể thêm vào app bằng một dependency. Bởi vậy chưa thể coi launcher là chạy được nếu chỉ thêm một MethodChannel handler. Cần B5: dựng/đóng gói runtime native LÖVE rồi nối project storage → game launch, build APK qua CI và kiểm tra trên thiết bị.
+- Cải thiện phần launcher Flutter: chống nhấn chạy chồng nhau, tránh `setState` sau dispose, báo rõ runtime chưa có khi thiếu channel; console log dùng list ảo hóa, chỉ dựng tối đa 40 dòng gần nhất (bộ đệm tối đa 200).
+- Nâng syntax palette Tokyo Night trong CodeMirror: tách màu/độ đậm cho nhóm keyword điều khiển/khai báo/module, `self`, function, definition/property; build lại vendor, preview HTML và Flutter asset.
+- **Bằng chứng local:** `pnpm build` thành công (`vendor/pluse-codemirror.js` 532.2 KB); `python3 tools/bundle_editor.py` thành công, 0 external script; `node tools/editor_cm_test.cjs` **23 passed, 0 failed**.
+- **Chưa kiểm chứng:** Flutter analyze/build và APK mới (máy hiện không có Flutter/Dart/Android SDK). B5 vẫn chưa hoàn tất; chưa tick Phase 0 native runner trong `PLAN.md`.
+
+### B5: lần thử nhúng runtime vào Studio (superseded 30/12/2026)
+
+- Đã thay channel trống bằng đường chạy end-to-end trong source: `EditorScreen.exportProjectFiles()` yêu cầu workspace hiện tại từ CodeMirror; `RunnerScreen` chuyển map file qua `studio.pluse.love/runner`; Android đóng gói `.love` trong cache, cấp URI chỉ đọc qua `FileProvider`, rồi mở `PluseLoveActivity` kế thừa SDL/LÖVE. Có chặn path tuyệt đối, `..`, backslash, giá trị không phải text và payload >24 MiB; có method stop.
+- `.github/workflows/flutter-android.yml` đã được mở rộng để build LÖVE Android source ở commit pin `1c89bb0b2e35ac497e6b8f3f159c73df32cd5cb4` bằng SDK 37 / NDK 30.0.16248370 / CMake 3.31.0, rồi `tools/prepare_love_android.py` chép Java/SDL và `.so` vào Android app Flutter trước khi build APK.
+- **Bằng chứng local:** bundle editor được tạo lại; `tools/editor_cm_test.cjs` **23 passed, 0 failed**, gồm test export file map; Lua lint 5 file sạch; test LuaJIT 5/5 và Lua 5.1 5/5; `py_compile` cho `prepare_love_android.py` pass. Chạy script prep trên fixture APK/Flutter project kiểm tra copy native lib, source, Activity, manifest và dependency wiring.
+- **Còn thiếu bằng chứng quyết định:** không có Flutter/Dart/Java/Android SDK ở máy local nên chưa build APK Flutter+LÖVE; fixture không thay thế build thật. Cần CI xanh và cài trên Android để xác nhận game chạy, quay về, stop và xử lý lỗi Lua. B5 và checkbox Phase 0 native runner vẫn chưa hoàn tất.
+
+### Quyết định kiến trúc Run mới: hai APK (30/12/2026)
+
+- Sau thảo luận với người dùng, **supersede** hướng nhúng LÖVE Activity/libs vào APK Studio ở mục B5 ngay trên: làm companion **Pluse Runner** riêng build từ `love2d/love-android`. Lý do: giữ LÖVE upstream ít patch native hơn và tách vòng đời Flutter khỏi SDL; đổi lại phải cài hai APK và MVP chưa stream log/stop.
+- Handoff đầy đủ: [`docs/LOVE_RUNNER_ARCHITECTURE.md`](LOVE_RUNNER_ARCHITECTURE.md). Studio export workspace → `.love` trong cache → FileProvider read URI → explicit `ACTION_SEND` đến package `studio.pluse.runner`; Runner upstream nhận qua `IntentReceiverActivity`.
+- Workflow đang được sửa để build/upload artifact Studio và Runner riêng. Hướng tích hợp trực tiếp trong APK được tháo khỏi source hiện tại; không ghi nhận thành công runtime cho đến khi CI + máy Android chứng minh được.
+- Source hiện tại đã chuyển sang protocol companion: `RunnerScreen` check package, export CodeMirror files, archive `.love`, gửi `ACTION_SEND`; `tools/prepare_studio_runner.py` thêm package query + FileProvider + MethodChannel vào generated Android Studio; workflow upload Runner và Studio thành artifact riêng. UI đã bỏ 2 mode giả; Runner full-screen là hành vi MVP.
+- **Local verification sau pivot:** editor 23/23, Lua lint 5 file sạch, LuaJIT 5/5; script launcher glue chạy trên Flutter Android fixture và manifest XML/package visibility/FileProvider validation pass. Fixture không chứng minh Intent Android thật.
+- **Acceptance vẫn pending:** build xanh cả hai APK; cài ARM64; xác nhận Studio tìm Runner, URI đọc được, game template chạy, Back quay về Studio, và thiếu Runner/path/file lớn được xử lý đúng. B5 tiếp tục chưa tick.

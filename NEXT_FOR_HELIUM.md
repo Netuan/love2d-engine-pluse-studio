@@ -1,6 +1,6 @@
 # NEXT_FOR_HELIUM — Kế hoạch tiếp theo cho Gemini Helium
 
-> Cập nhật 27/12/2026 (sau khi đã có scaffold). Đọc kèm `AGENTS.md` và `PLAN.md`.
+> Cập nhật 30/12/2026. Đọc `AGENTS.md`, `PLAN.md` và bắt buộc đọc `docs/LOVE_RUNNER_ARCHITECTURE.md` trước khi sửa Runner.
 > Mục tiêu ngắn hạn: **hoàn tất bằng chứng Phase 0 → chốt sang Phase 1.**
 
 ## Trạng thái bàn giao hiện tại
@@ -11,16 +11,16 @@
 |---|---|---|
 | Flutter UI shell (mock data) | `app/` | `lib/main.dart`, các màn hình projects/editor/runner/chat/settings, theme Tokyo Night, `services/` (github, ai, quota, tools) |
 | Editor HTML/CSS/JS | `editor/index.html`, `editor/src/editor-bridge.js` | Bản preview tự chứa: `editor/pluse-studio-preview.html` (do `tools/bundle_editor.py` tạo) |
-| LÖVE template | `native/template/` | `main.lua`, `conf.lua`, `src/pluse_math.lua` — chưa nhúng runtime native |
+| LÖVE Runner | `native/`, `native/template/` | Chốt companion APK riêng, package `studio.pluse.runner`; template `main.lua` sẽ được gửi dưới dạng `.love` qua Android Intent |
 | Tool & probe | `tools/` | `check_env.sh`, `lua_lint.py`, `run_lua_tests.lua`, `verify_phase0.mjs`, `build_handoff.py`, `bundle_editor.py` |
 | Test Lua | `tests/test_pluse_math.lua` | lint + test đã pass local (theo ghi chú trong PLAN.md) |
 | CI workflows | `.github/workflows/` | `lua-ci.yml`, `flutter-android.yml`, `flutter-ios.yml` — chưa push lên GitHub lần nào |
 | Design & brief | `docs/DESIGN_TOKYO_NIGHT.md`, `.pluse/project.json` | Palette Tokyo Night, cấu hình project |
 
 **Chưa có / đang chặn:**
-- Chưa đăng nhập GitHub (`gh auth status` chưa login) → chưa có repo remote, chưa chạy được probe thật P0.3–P0.5, chưa thấy Actions chạy.
-- Local vẫn **chưa có** `flutter`, `dart`, `java`, Android SDK, `love` → phải build APK/IPA qua GitHub Actions CI.
-- `app/lib/features/runner/runner_screen.dart` mới là mock UI — **chưa nhúng LÖVE native thật**.
+- Chưa có Pluse Runner companion APK được build/xác nhận trên thiết bị; chưa xong P0.7/B5.
+- Local vẫn **chưa có** `flutter`, `dart`, `java`, Android SDK, `love` → build Android APK qua GitHub Actions CI.
+- Runner flow đang được triển khai theo hai APK. Không mô tả launcher là chạy được cho đến khi đạt checklist trong `docs/LOVE_RUNNER_ARCHITECTURE.md`.
 - Đã có `docs/phase0-results.md` (bằng chứng B1 + editor + AI adapter); chưa có `docs/phase0-report.md`.
 - Đã `git init -b main` + commit local ở thư mục dự án (có `.gitignore`); chưa có remote/push.
 
@@ -82,11 +82,13 @@
 - Ghi link/ID workflow run vào `docs/phase0-results.md`.
 - **Bằng chứng:** workflow run xanh + APK cài được trên máy.
 
-### B5. Nhúng LÖVE native vào Flutter (task khó nhất)
+### B5. Pluse Runner companion APK (Android MVP)
 
-- Thay `runner_screen.dart` mock bằng cơ chế mở màn hình game LÖVE native qua MethodChannel/Intent (dùng love-android / prebuilt `.so`/AAR; ưu tiên kiểm chứng trước, tối ưu sau).
-- Game mẫu `native/template/main.lua` vẽ "Hello Pluse" + touch tạo vòng sóng; chạy được từ nút Run.
-- Build APK qua CI, cài máy thật, quay màn hình/chụp ảnh + logcat làm bằng chứng.
+- Đọc đầy đủ decision/contract/acceptance trong `docs/LOVE_RUNNER_ARCHITECTURE.md`.
+- Nối `RunnerScreen` → export CodeMirror buffers → zip `.love` ở cache Studio → FileProvider read URI → `ACTION_SEND` explicit tới package `studio.pluse.runner`.
+- CI build riêng Pluse Runner từ `love2d/love-android` pin `1c89bb0b2e35ac497e6b8f3f159c73df32cd5cb4` và Pluse Studio APK. Upload artifacts riêng; hướng dẫn cài cả hai.
+- Build/cài cả hai trên Android ARM64, thử nhận URI, chạy template, Back quay lại; thử thiếu Runner, path traversal và file >24 MiB. Lấy logcat + ảnh/video. Chưa tick B5 nếu thiếu CI/device proof.
+- Giới hạn MVP: không có stdout/stderr hoặc stop game từ Studio; không làm iOS runner trong task này.
 - Nếu kẹt > 1 ngày: dừng, ghi rõ điểm kẹt + phương án, báo người dùng.
 - iOS: giữ workflow `flutter-ios.yml`; chưa build trong Phase 0 Android (cần macOS runner + sau này eSign).
 - **Bằng chứng:** APK cài được, bấm Run hiện game "Hello Pluse", Back về Flutter.

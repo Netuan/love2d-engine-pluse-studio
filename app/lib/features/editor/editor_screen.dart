@@ -21,10 +21,10 @@ class EditorScreen extends StatefulWidget {
   final ValueChanged<String> onActiveFileChanged;
 
   @override
-  State<EditorScreen> createState() => _EditorScreenState();
+  EditorScreenState createState() => EditorScreenState();
 }
 
-class _EditorScreenState extends State<EditorScreen> {
+class EditorScreenState extends State<EditorScreen> {
   late final WebViewController _controller;
   bool _pageReady = false;
   late String _desiredFile;
@@ -66,6 +66,27 @@ class _EditorScreenState extends State<EditorScreen> {
     _controller.runJavaScript(
       'window.PluseEditor && window.PluseEditor.openFile($arg);',
     );
+  }
+
+  Future<Map<String, String>> exportProjectFiles() async {
+    if (!_pageReady) throw StateError('Editor is not ready to export project files.');
+    final raw = await _controller.runJavaScriptReturningResult(
+      'JSON.stringify(window.PluseEditor?.exportProject?.() ?? null);',
+    );
+    final decoded = raw is String ? jsonDecode(raw) : raw;
+    if (decoded is! Map || decoded['files'] is! Map) {
+      throw StateError('Editor did not return a project file map.');
+    }
+    final result = <String, String>{};
+    for (final entry in (decoded['files'] as Map).entries) {
+      if (entry.key is String && entry.value is String) {
+        result[entry.key as String] = entry.value as String;
+      }
+    }
+    if (!result.containsKey('main.lua')) {
+      throw StateError('The project has no main.lua entry file.');
+    }
+    return result;
   }
 
   void _onHostMessage(JavaScriptMessage message) {

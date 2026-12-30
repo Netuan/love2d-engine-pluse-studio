@@ -2115,6 +2115,10 @@ return {
       return true;
     };
     window.__pluseGetDocument = () => ({ path: state.activeFile, content: cm ? cm.getDoc() : "" });
+    window.__pluseExportProject = () => {
+      if (cm && state.activeFile) state.buffers[state.activeFile] = cm.getDoc();
+      return { files: { ...state.buffers }, activeFile: state.activeFile };
+    };
 
     // Console logs with level filtering
     function nowStamp() { return new Date().toTimeString().slice(0, 8); }

@@ -540,7 +540,7 @@ function assertCursorAligned(window, document, expectedLine, expectedCol) {
     assertCursorAligned(ew, ed, 1, 1);
   });
 
-  await test('__pluseSetDocument / __pluseGetDocument / __pluseInsert bridge works', () => {
+  await test('document export / set / get / insert bridge works', () => {
     const cm = ew.__pluseCm;
     ew.__pluseSetDocument('notes.md', '# Notes\nhello');
     assert.strictEqual(cm.getDoc(), '# Notes\nhello');
@@ -549,6 +549,10 @@ function assertCursorAligned(window, document, expectedLine, expectedCol) {
     const got = ew.__pluseGetDocument();
     assert.strictEqual(got.path, 'notes.md');
     assert.strictEqual(got.content, '# Notes\nhello');
+    const project = ew.PluseEditor.exportProject();
+    assert.strictEqual(project.activeFile, 'notes.md');
+    assert.strictEqual(project.files['notes.md'], '# Notes\nhello');
+    assert(project.files['main.lua'].includes('love.load'), 'project export contains main.lua');
     // JSON language switches highlighting; comment uses // via wrapper
     ew.__pluseSetDocument('data.json', '{\n  "a": 1\n}\n');
     assert.strictEqual(ed.getElementById('editor-status-msg').textContent, 'JSON');
