@@ -9,10 +9,12 @@ class RunnerScreen extends StatefulWidget {
   const RunnerScreen({
     super.key,
     required this.projectName,
+    this.isActive = true,
     this.onFullscreenChanged,
   });
 
   final String projectName;
+  final bool isActive;
   final ValueChanged<bool>? onFullscreenChanged;
 
   @override
@@ -21,9 +23,29 @@ class RunnerScreen extends StatefulWidget {
 
 class _RunnerScreenState extends State<RunnerScreen> {
   static const _channel = MethodChannel('studio.pluse.love/runner');
+  static const _maxLogs = 200;
   bool _isFullscreen = false;
   String _status = 'Idle — LÖVE native bridge waiting for Phase 0 native build';
   final List<String> _logs = [];
+
+  @override
+  void didUpdateWidget(covariant RunnerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive && !widget.isActive && _isFullscreen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !widget.isActive && _isFullscreen) {
+          _setFullscreen(false);
+        }
+      });
+    }
+  }
+
+  void _addLog(String line) {
+    _logs.add(line);
+    if (_logs.length > _maxLogs) {
+      _logs.removeAt(0);
+    }
+  }
 
   Future<void> _setFullscreen(bool enabled) async {
     setState(() => _isFullscreen = enabled);
@@ -51,17 +73,17 @@ class _RunnerScreenState extends State<RunnerScreen> {
       });
       setState(() {
         _status = res?['ok'] == true ? 'Running' : 'Error';
-        _logs.add('[runner] ${res ?? 'empty response'}');
+        _addLog('[runner] ${res ?? 'empty response'}');
       });
     } on MissingPluginException {
       setState(() {
         _status = 'Native LÖVE plugin not attached yet';
-        _logs.add('[blocked] MethodChannel studio.pluse.love/runner missing (expected until native CI spike)');
+        _addLog('[blocked] MethodChannel studio.pluse.love/runner missing (expected until native CI spike)');
       });
     } catch (e) {
       setState(() {
         _status = 'Launch failed';
-        _logs.add('[error] $e');
+        _addLog('[error] $e');
       });
     }
   }
@@ -217,14 +239,32 @@ class _RunnerScreenState extends State<RunnerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'CONSOLE LOGS',
-                  style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: 1.0,
-                    fontWeight: FontWeight.w700,
-                    color: TokyoNightColors.comment,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'CONSOLE LOGS',
+                      style: TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 1.0,
+                        fontWeight: FontWeight.w700,
+                        color: TokyoNightColors.comment,
+                      ),
+                    ),
+                    if (_logs.isNotEmpty)
+                      TextButton(
+                        onPressed: () => setState(_logs.clear),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Clear',
+                          style: TextStyle(fontSize: 11, color: TokyoNightColors.blue),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 if (_logs.isEmpty)

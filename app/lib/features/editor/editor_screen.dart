@@ -72,7 +72,14 @@ class _EditorScreenState extends State<EditorScreen> {
     try {
       final decoded = jsonDecode(message.message);
       if (decoded is! Map) return;
-      if (decoded['type'] != 'file') return;
+      final type = decoded['type'];
+      if (type == 'ready') {
+        _pageReady = true;
+        _openedFile = null;
+        _syncActiveFile(_desiredFile);
+        return;
+      }
+      if (type != 'file') return;
       final payload = decoded['payload'];
       if (payload is! Map) return;
       final path = payload['path'];

@@ -319,3 +319,36 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
 2. **OpenRouter key** → chạy probe chat/stream thật (`OPENROUTER_API_KEY=... node tools/verify_phase0.mjs --models`), ghi kết quả vào đây.
 3. **Nhúng LÖVE native thật** (love-android) thay runner mock + build APK qua CI, test chạy "Hello Pluse" trên máy thật; sau đó quyết định thay CodeMirror 6 nếu cần.
 4. **Test presence giữa 2 tài khoản thật** (mời collaborator) — probe ETag 1 tài khoản đã pass.
+
+
+## Rà soát bug, sửa bàn phím, tối ưu hiệu năng & nền Phase 1 (30/12/2026)
+- Thời gian (UTC): 2026-12-30T05:52:25.836Z
+
+Đã rà soát toàn bộ `editor/`, `app/lib/`, `tools/` và áp dụng sửa bug, lỗi bàn phím, tối ưu hiệu năng và hoàn thiện nền Phase 1:
+
+- **Editor (`editor/index.html` → re-bundle `editor/pluse-studio-preview.html` + `app/assets/editor/index.html`):**
+  - Bàn phím Android WebView: thêm `interactive-widget=resizes-content`; giữ focus khi bấm nút toolbar (`pointerdown` `preventDefault`); bỏ `setPointerCapture` trên `.qchip` để vuốt ngang mượt hơn; thêm `mousedown` `preventDefault` + `touch-action: pan-y` cho `.ac-popup`; thêm phím Enter/Shift+Enter/Escape cho `#find-input`, `#replace-input`, `#new-file-name`; sửa `Ctrl+F` thiếu `runFind()`; tự cuộn caret vào vùng nhìn thấy khi bàn phím thu nhỏ chiều cao viewport; dời `copy` vào thanh cuộn token để tăng không gian chèn Lua.
+  - Hiệu năng: cache `cachedDoc` (1 lần `cm.getDoc()` mỗi lần sửa thay vì 2–3 lần); cache `lastAppliedWrap`/`lastAppliedFs` tránh gọi `cm.setWordWrap()` mỗi lần đổi tab (tránh reconfigure toàn bộ CodeMirror states); debounce quét identifier autocomplete 220ms (`±3000` ký tự) + cache signature DOM; dời `positionAutocomplete()` vào `requestAnimationFrame` (`scheduleAcPosition()`) xoá forced reflow khi gõ/cuộn; gộp `ResizeObserver`/`resize`/`visualViewport.resize` vào 1 rAF (`scheduleEditorResize()`); bỏ ghi DOM thừa cho status/cursor/undo/redo; chỉ render `renderFileList()` khi mở tab Files; debounce `persistWorkspace()` lên 700ms; cache radial gradient và bỏ cấp phát chuỗi `rgba()` từng frame trong canvas Run.
+  - Bug logic: viết lại `checkLuaBalance` dạng single-pass (hỗ trợ `--[=[...]=]`, bỏ qua `t.end`/`x:repeat`, sửa lỗi giả trên `({ a = function() end })`, bắt unclosed string và gợi ý dòng lỗi JSON); sửa `btn-replace-one` giữ vị trí match kế tiếp; lọc `openTabs` cũ trong `loadWorkspace()`; chặn path traversal `..` khi tạo file; đếm byte UTF-8 thật trong file list; cập nhật trạng thái AI/Sync khớp quyết định OpenRouter 27/12/2026 & probe Phase 0.
+- **Flutter (`app/lib/`):**
+  - `editor_screen.dart`: xử lý message `ready` từ WebView (tránh race condition với `onPageFinished`).
+  - `runner_screen.dart` + `app.dart`: thêm `isActive` + post-frame callback thoát fullscreen an toàn khi rời tab Run; giới hạn `_logs` tối đa 200 dòng + nút `Clear`.
+  - `projects_screen.dart`: thêm ô lọc file và badge `locked` cho `tests/`.
+  - `ai_chat_screen.dart` + `settings_screen.dart`: xoá text cũ `Connect GitHub token` / `#1a1b26`, cập nhật OpenRouter/BYOK và `#11131C`.
+  - `github_service.dart`: thêm timeout 20s, sửa `PresenceRecord.fromJson` an toàn với `double`, bắt 422 rõ ràng, bổ sung `listFiles`, `writePresence`, `getCheckRuns`, `close()`.
+  - `ai_provider.dart`: bọc `FormatException` trong `_uri()`, thêm timeout theo chunk trên `streamChat()`.
+  - `quota_tracker.dart`: tự động reset quota theo ngày UTC + `getOrRegister()`.
+  - `tool_layer.dart`: bổ sung `InMemoryToolLayer` (kiểm tra SHA conflict, khóa ghi `tests/`, giới hạn log, kiểm tra cân bằng ngoặc có bỏ qua `--[[...]]`).
+- **Tools:** `tools/bundle_editor.py` sửa regex kiểm tra script ngoài.
+
+**Bằng chứng local đã chạy (30/12/2026):**
+- `python3 tools/bundle_editor.py` → exit 0 (`pluse-studio-preview.html`: 656,721 bytes UTF-8 / 656,539 chars, `external script còn lại: 0`).
+- `node --check editor/src/editor-bridge.js` + `node --check` 3 block script trong `pluse-studio-preview.html` → OK (544,799 / 1,186 / 65,047 chars).
+- Unit check `checkLuaBalance` trích trực tiếp từ `editor/index.html` → 9/9 PASS.
+- Bundle invariant checks (preview + asset) → ALL PASSED.
+- `pluse_run_checks`: 4/4 PASS (`check_env.sh`, `lua_lint.py` 5/5 0 lỗi, `lua` 5/5, `verify_phase0.mjs --dry-run`); `luajit tools/run_lua_tests.lua` → 5/5 PASS.
+
+**PARTIAL / Chưa xác minh:**
+- `tools/editor_cm_test.cjs` (jsdom) chưa chạy local vì thiếu `editor/node_modules` (cần GitHub Actions `editor-tests.yml`).
+- `flutter analyze` / `flutter build apk` chưa chạy local vì thiếu `flutter`/`dart`/Android SDK (cần GitHub Actions `flutter-android.yml`).
+- Chưa test lại trên máy thật Android/Gboard sau bản sửa; chưa nhúng LÖVE native thật.

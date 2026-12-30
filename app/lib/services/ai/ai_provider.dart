@@ -235,7 +235,15 @@ class OpenAiCompatibleProvider implements AiProvider {
     if (_baseUrl.isEmpty) {
       throw AiProviderException('Missing base URL for ${preset.label}.');
     }
-    return Uri.parse('$_baseUrl$path');
+    try {
+      final parsed = Uri.parse('$_baseUrl$path');
+      if (!parsed.hasScheme || parsed.host.isEmpty) {
+        throw AiProviderException('Invalid base URL for ${preset.label}: $_baseUrl');
+      }
+      return parsed;
+    } on FormatException catch (e) {
+      throw AiProviderException('Invalid base URL for ${preset.label}: ${e.message}');
+    }
   }
 
   Map<String, dynamic> _requestBody({
@@ -333,6 +341,7 @@ class OpenAiCompatibleProvider implements AiProvider {
       throw _errorFrom(response.statusCode, body);
     }
     await for (final line in response.stream
+        .timeout(timeout)
         .transform(utf8.decoder)
         .transform(const LineSplitter())) {
       final trimmed = line.trim();

@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Pluse Studio · Tokyo Night</title>
   <style>
     :root {
@@ -257,6 +257,7 @@
     .editor-surface {
       flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden;
       background: var(--bg);
+      contain: layout size style;
     }
     .cm-host {
       flex: 1; min-width: 0; min-height: 0; height: 100%; position: relative;
@@ -265,14 +266,16 @@
     .cm-host .cm-editor { height: 100%; width: 100%; }
     .cm-host .cm-scroller { -webkit-overflow-scrolling: touch; }
 
-    /* Autocomplete Popup (positioned next to the active line; drag-scrollable) */
+    /* Autocomplete Popup (positioned next to the active line; native smooth scroll) */
     .ac-popup {
       display: none; position: absolute; left: 40px; right: 8px; top: auto; bottom: 8px;
       max-height: 180px; overflow-y: auto; z-index: 30; overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
       background: var(--elevated); border: 1px solid var(--border-strong);
       border-radius: 8px; box-shadow: 0 10px 26px rgba(0,0,0,0.62); padding: 3px;
-      touch-action: none; cursor: grab;
+      touch-action: pan-y; cursor: pointer;
       scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
+      contain: layout style;
     }
     .ac-popup.dragging { cursor: grabbing; }
     .ac-popup::-webkit-scrollbar { width: 5px; }
@@ -621,7 +624,6 @@
             <button class="qchip act" id="btn-comment" type="button" title="Bật/tắt chú thích (Ctrl+/)" aria-label="Toggle comment">--</button>
             <button class="qchip act" id="btn-dup-line" type="button" title="Nhân dòng (Ctrl+D)" aria-label="Duplicate line">⧉</button>
             <button class="qchip act" id="btn-del-line" type="button" title="Xóa dòng" aria-label="Delete line">⌫</button>
-            <button class="qchip act" id="btn-copy-code" type="button" title="Copy toàn bộ file" aria-label="Copy code">copy</button>
           </div>
           <span class="qsep"></span>
           <div class="quick-tokens-wrap" id="quick-tokens-wrap">
@@ -637,6 +639,7 @@
               <button class="qchip" data-tok="[]" type="button">[]</button>
               <button class="qchip" data-tok='""' type="button">""</button>
               <button class="qchip" data-tok=".." type="button">..</button>
+              <button class="qchip act" id="btn-copy-code" type="button" title="Copy toàn bộ file" aria-label="Copy code">copy</button>
             </div>
           </div>
         </div>
@@ -712,7 +715,7 @@
               <span class="badge badge-purple">Phase 2</span>
             </div>
             <div style="font-size:10.5px;color:var(--comment);margin-top:3px;line-height:1.4;">
-              GitHub Models đã retired 30/07/2026. Chờ chốt mặc định: OpenRouter / BYOK.
+              Mặc định: OpenRouter (+ BYOK presets, adapter OpenAI-compatible). GitHub Models đã retired 30/07/2026.
             </div>
             <select class="select-dark" id="ai-provider-select" aria-label="AI Provider preset">
               <option value="openrouter">OpenRouter (OAuth PKCE / API key)</option>
@@ -746,9 +749,9 @@
             <div class="kv-row">
               <div>
                 <div class="kv-key">GitHub Backend</div>
-                <div class="kv-desc">Chưa đăng nhập (`gh auth` / PAT)</div>
+                <div class="kv-desc">Phase 0 SHA 409 & ETag PASS · In-app OAuth Phase 1</div>
               </div>
-              <span class="badge badge-yellow">WAIT</span>
+              <span class="badge badge-green">PROBE OK</span>
             </div>
             <div class="kv-row">
               <div>
@@ -785,10 +788,10 @@
           <div class="card">
             <div class="section-label" style="margin-bottom:4px;">Phase 0 Checklist</div>
             <div class="check-row"><span class="badge badge-green">OK</span><span>Toolchain local + Lua lint/test (5/5 pass)</span></div>
-            <div class="check-row"><span class="badge badge-green">OK</span><span>CI workflows (Lua, Android APK, iOS IPA)</span></div>
-            <div class="check-row"><span class="badge badge-yellow">WAIT</span><span>GitHub API / Presence ETag (cần `gh auth`)</span></div>
-            <div class="check-row"><span class="badge badge-yellow">WAIT</span><span>AI provider thay GitHub Models (đề xuất OpenRouter)</span></div>
-            <div class="check-row"><span class="badge badge-red">CI</span><span>LÖVE native runner (thiếu SDK local)</span></div>
+            <div class="check-row"><span class="badge badge-green">OK</span><span>CI workflows (Lua, Editor CM6, Android APK, iOS IPA)</span></div>
+            <div class="check-row"><span class="badge badge-green">OK</span><span>GitHub API SHA 409 & Presence ETag probe</span></div>
+            <div class="check-row"><span class="badge badge-yellow">KEY</span><span>OpenRouter mặc định (chờ API key để probe chat)</span></div>
+            <div class="check-row"><span class="badge badge-red">NEXT</span><span>Nhúng LÖVE native thật (thay runner mock)</span></div>
           </div>
         </div>
       </section>
@@ -1037,11 +1040,19 @@ return {
       const saved = (() => {
         try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); } catch { return null; }
       })();
-      if (saved && saved.buffers && Object.keys(saved.buffers).length > 0) {
+      if (saved && saved.buffers && typeof saved.buffers === "object" && Object.keys(saved.buffers).length > 0) {
+        const keys = Object.keys(saved.buffers);
+        const validTabs = Array.isArray(saved.openTabs)
+          ? saved.openTabs.filter((p) => saved.buffers[p] !== undefined)
+          : [];
+        const activeFile = saved.activeFile && saved.buffers[saved.activeFile] !== undefined
+          ? saved.activeFile
+          : (validTabs[0] || keys[0]);
+        if (!validTabs.includes(activeFile)) validTabs.unshift(activeFile);
         return {
           buffers: saved.buffers,
-          openTabs: Array.isArray(saved.openTabs) && saved.openTabs.length ? saved.openTabs : [Object.keys(saved.buffers)[0]],
-          activeFile: saved.activeFile && saved.buffers[saved.activeFile] !== undefined ? saved.activeFile : Object.keys(saved.buffers)[0],
+          openTabs: validTabs.length ? validTabs : [activeFile],
+          activeFile,
           provider: saved.provider || "openrouter",
           fontSize: Number(saved.fontSize) || 11.5,
           wordWrap: Boolean(saved.wordWrap),
@@ -1099,17 +1110,60 @@ return {
     const logCountEl = $("#log-count");
     let toastTimer = null;
     let persistTimer = null;
+    let cachedDoc = state.buffers[state.activeFile] || "";
+    let cachedBufferIds = [];
+    let idScanTimer = null;
+    let acPosRaf = null;
+    let acLastSignature = "";
+    let resizeRaf = null;
+    let lastAppliedWrap = null;
+    let lastAppliedFs = null;
+    let lastCursorText = "";
+    let lastCanUndo = null;
+    let lastCanRedo = null;
+    let lastStatusCls = "";
+    let lastStatusText = "";
+    let lastStorageBytes = 0;
+    const utf8Encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+    const btnUndoEl = $("#btn-undo");
+    const btnRedoEl = $("#btn-redo");
+    const btnWrapEl = $("#btn-wrap-toggle");
+    const storageInfoEl = $("#storage-info");
     window.__plusePerf = { engine: "codemirror6", edits: 0, selections: 0 };
+
+    function utf8ByteLen(str) {
+      if (!str) return 0;
+      if (utf8Encoder) return utf8Encoder.encode(str).length;
+      return str.length;
+    }
+
+    function setStatusMsg(cls, text) {
+      if (lastStatusCls !== cls) {
+        lastStatusCls = cls;
+        statusMsg.className = cls;
+      }
+      if (lastStatusText !== text) {
+        lastStatusText = text;
+        statusMsg.textContent = text;
+      }
+    }
 
     function applyEditorPrefs() {
       const fs = Math.max(9.5, Math.min(16, state.fontSize || 11.5));
       state.fontSize = fs;
-      const lh = Math.max(14, Math.round(fs * 1.56));
-      document.documentElement.style.setProperty("--code-fs", fs + "px");
-      document.documentElement.style.setProperty("--code-lh", lh + "px");
-      if (cm) cm.setWordWrap(Boolean(state.wordWrap));
-      $("#btn-wrap-toggle").classList.toggle("active", Boolean(state.wordWrap));
-      if (cm) cm.requestMeasure();
+      if (lastAppliedFs !== fs) {
+        lastAppliedFs = fs;
+        const lh = Math.max(14, Math.round(fs * 1.56));
+        document.documentElement.style.setProperty("--code-fs", fs + "px");
+        document.documentElement.style.setProperty("--code-lh", lh + "px");
+        if (cm) cm.requestMeasure();
+      }
+      const nextWrap = Boolean(state.wordWrap);
+      if (cm && lastAppliedWrap !== nextWrap) {
+        lastAppliedWrap = nextWrap;
+        cm.setWordWrap(nextWrap);
+      }
+      btnWrapEl.classList.toggle("active", nextWrap);
     }
 
     function showToast(msg) {
@@ -1130,14 +1184,20 @@ return {
       });
     }
 
+    function updateStorageLabel(bytes) {
+      if (storageInfoEl) {
+        storageInfoEl.textContent = `localStorage · ${(bytes / 1024).toFixed(1)} KB`;
+      }
+    }
+
     function persistWorkspace() {
       try {
         const payload = workspacePayload();
         localStorage.setItem(STORAGE_KEY, payload);
-        const bytes = new Blob([payload]).size;
-        $("#storage-info").textContent = `localStorage · ${(bytes / 1024).toFixed(1)} KB`;
+        lastStorageBytes = utf8ByteLen(payload);
+        if (activeView === "sync" || !EMBEDDED) updateStorageLabel(lastStorageBytes);
       } catch {
-        $("#storage-info").textContent = "localStorage unavailable";
+        if (storageInfoEl) storageInfoEl.textContent = "localStorage unavailable";
       }
     }
 
@@ -1146,7 +1206,7 @@ return {
       persistTimer = setTimeout(() => {
         persistTimer = null;
         persistWorkspace();
-      }, 350);
+      }, 700);
     }
 
     function updateSaveIndicator() {
@@ -1159,8 +1219,16 @@ return {
 
     function updateUndoRedoButtons() {
       if (!cm) return;
-      $("#btn-undo").disabled = !cm.canUndo();
-      $("#btn-redo").disabled = !cm.canRedo();
+      const cu = cm.canUndo();
+      const cr = cm.canRedo();
+      if (lastCanUndo !== cu) {
+        lastCanUndo = cu;
+        btnUndoEl.disabled = !cu;
+      }
+      if (lastCanRedo !== cr) {
+        lastCanRedo = cr;
+        btnRedoEl.disabled = !cr;
+      }
     }
 
     function escapeHtml(str) {
@@ -1179,7 +1247,11 @@ return {
     function updateCursorUI() {
       if (!cm) return;
       const { line, col } = cm.getCursorInfo();
-      cursorPosEl.textContent = `Ln ${line}, Col ${col}`;
+      const text = `Ln ${line}, Col ${col}`;
+      if (text !== lastCursorText) {
+        lastCursorText = text;
+        cursorPosEl.textContent = text;
+      }
     }
 
     function updateQuickFades() {
@@ -1249,7 +1321,7 @@ return {
           <div class="file-ext" style="color:${meta.color};background:${meta.bg};">${meta.ext}</div>
           <div class="file-meta">
             <div class="file-name">${escapeHtml(path)}</div>
-            <div class="file-sub">${lines} ln · ${state.buffers[path].length} B</div>
+            <div class="file-sub">${lines} ln · ${utf8ByteLen(state.buffers[path])} B</div>
           </div>
           <span class="badge ${badgeCls}">${dirtyFiles.has(path) ? "mod" : meta.note}</span>
           ${canDelete ? `<button class="icon-btn" data-del="${escapeHtml(path)}" type="button" title="Delete" style="padding:0 5px;color:var(--comment);">×</button>` : ""}
@@ -1296,12 +1368,15 @@ return {
       errorLine = -1;
       hideAutocomplete();
       applyEditorPrefs();
-      cm.openDocument(path, state.buffers[path], fileExtLower(path));
+      cachedDoc = state.buffers[path];
+      cachedBufferIds = [];
+      clearTimeout(idScanTimer);
+      idScanTimer = null;
+      cm.openDocument(path, cachedDoc, fileExtLower(path));
       cm.setErrorLine(-1);
-      statusMsg.className = "editor-status-msg";
-      statusMsg.textContent = defaultStatusFor(path);
+      setStatusMsg("editor-status-msg", defaultStatusFor(path));
       renderTabs();
-      renderFileList();
+      if (!EMBEDDED && activeView === "files") renderFileList();
       updateCursorUI();
       updateUndoRedoButtons();
       updateSaveIndicator();
@@ -1340,62 +1415,148 @@ return {
       if (fn) fn();
     });
 
-    // Lua Balance / Static Check (zero-dependency client check)
+    // Lua Balance / Static Check (zero-dependency single-pass client check)
     function checkLuaBalance(code) {
       if (!state.activeFile.endsWith(".lua")) {
         if (state.activeFile.endsWith(".json")) {
           try { JSON.parse(code); return { ok: true, msg: "JSON valid" }; }
-          catch (e) { return { ok: false, msg: "JSON: " + e.message }; }
+          catch (e) {
+            const pm = String(e.message || "").match(/position\s+(\d+)/i);
+            let line = -1;
+            if (pm) {
+              const idx = Math.max(0, Math.min(code.length, parseInt(pm[1], 10)));
+              line = code.slice(0, idx).split("\n").length;
+            }
+            return { ok: false, line: line > 0 ? line : undefined, msg: "JSON: " + e.message };
+          }
         }
         return { ok: true, msg: "No Lua check needed" };
       }
-      // Strip multiline comments, long strings, single-line comments, and quoted strings
-      const clean = code
-        .replace(/--\[\[[\s\S]*?\]\]/g, (s) => s.replace(/[^\n]/g, " "))
-        .replace(/\[\[[\s\S]*?\]\]/g, (s) => s.replace(/[^\n]/g, " "))
-        .replace(/--[^\n]*/g, "")
-        .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, (s) => s.replace(/[^\n]/g, " "));
 
-      const stack = [];
-      const lines = clean.split("\n");
       const opens = { "(": ")", "{": "}", "[": "]" };
       const closes = { ")": "(", "}": "{", "]": "[" };
+      const blockOpen = new Set(["function", "if", "for", "while", "repeat"]);
+      const stack = [];
+      let lineNo = 1;
+      let i = 0;
+      const len = code.length;
 
-      for (let li = 0; li < lines.length; li++) {
-        const line = lines[li];
-        for (let ci = 0; ci < line.length; ci++) {
-          const ch = line[ci];
-          if (opens[ch]) stack.push({ t: ch, line: li + 1 });
-          else if (closes[ch]) {
-            const top = stack[stack.length - 1];
-            if (!top || top.t !== closes[ch]) return { ok: false, line: li + 1, msg: `L${li + 1}: unexpected '${ch}'` };
-            stack.pop();
+      function matchLongBracket(pos) {
+        if (code[pos] !== "[") return -1;
+        let eq = 0;
+        let j = pos + 1;
+        while (j < len && code[j] === "=") { eq++; j++; }
+        if (code[j] !== "[") return -1;
+        return eq;
+      }
+
+      function skipLongBracket(pos, eq) {
+        const closeSeq = "]" + "=".repeat(eq) + "]";
+        let k = pos + 2 + eq;
+        const found = code.indexOf(closeSeq, k);
+        const end = found === -1 ? len : found + closeSeq.length;
+        for (let p = pos; p < end; p++) {
+          if (code[p] === "\n") lineNo++;
+        }
+        return end;
+      }
+
+      while (i < len) {
+        const ch = code[i];
+        if (ch === "\n") { lineNo++; i++; continue; }
+
+        // Comments: -- or --[=[ ... ]=]
+        if (ch === "-" && code[i + 1] === "-") {
+          const eq = matchLongBracket(i + 2);
+          if (eq >= 0) {
+            i = skipLongBracket(i + 2, eq);
+          } else {
+            const nl = code.indexOf("\n", i + 2);
+            i = nl === -1 ? len : nl;
+          }
+          continue;
+        }
+
+        // Long string: [=[ ... ]=]
+        if (ch === "[") {
+          const eq = matchLongBracket(i);
+          if (eq >= 0) {
+            i = skipLongBracket(i, eq);
+            continue;
           }
         }
-        const words = line.match(/\b(function|if|for|while|repeat|until|end)\b/g) || [];
-        for (const w of words) {
-          if (w === "function" || w === "if" || w === "for" || w === "while" || w === "repeat") {
-            stack.push({ t: w, line: li + 1 });
+
+        // Quoted string: "..." or '...'
+        if (ch === '"' || ch === "'") {
+          const quote = ch;
+          const startLine = lineNo;
+          i++;
+          let closed = false;
+          while (i < len) {
+            const sc = code[i];
+            if (sc === "\\") {
+              if (code[i + 1] === "\n") lineNo++;
+              i += 2;
+              continue;
+            }
+            if (sc === "\n") { lineNo++; i++; break; }
+            if (sc === quote) { i++; closed = true; break; }
+            i++;
+          }
+          if (!closed) return { ok: false, line: startLine, msg: `L${startLine}: unclosed string` };
+          continue;
+        }
+
+        // Brackets in true document order alongside keywords
+        if (opens[ch]) {
+          stack.push({ t: ch, line: lineNo });
+          i++;
+          continue;
+        }
+        if (closes[ch]) {
+          const top = stack[stack.length - 1];
+          if (!top || top.t !== closes[ch]) return { ok: false, line: lineNo, msg: `L${lineNo}: unexpected '${ch}'` };
+          stack.pop();
+          i++;
+          continue;
+        }
+
+        // Identifiers / Lua keywords (ignore property/method access after '.' or ':')
+        if (/[a-zA-Z_]/.test(ch)) {
+          let prevIdx = i - 1;
+          while (prevIdx >= 0 && (code[prevIdx] === " " || code[prevIdx] === "\t")) prevIdx--;
+          const isMember = prevIdx >= 0 && (code[prevIdx] === "." || code[prevIdx] === ":");
+          let j = i + 1;
+          while (j < len && /[a-zA-Z0-9_]/.test(code[j])) j++;
+          const w = code.slice(i, j);
+          i = j;
+          if (isMember) continue;
+          if (blockOpen.has(w)) {
+            stack.push({ t: w, line: lineNo });
           } else if (w === "end") {
             if (!stack.length || stack[stack.length - 1].t === "repeat") {
-              return { ok: false, line: li + 1, msg: `L${li + 1}: unexpected 'end'` };
+              return { ok: false, line: lineNo, msg: `L${lineNo}: unexpected 'end'` };
             }
             const top = stack[stack.length - 1];
-            if (["function", "if", "for", "while"].includes(top.t)) stack.pop();
-            else return { ok: false, line: li + 1, msg: `L${li + 1}: unclosed '${top.t}'` };
+            if (top.t === "function" || top.t === "if" || top.t === "for" || top.t === "while") stack.pop();
+            else return { ok: false, line: lineNo, msg: `L${lineNo}: unclosed '${top.t}'` };
           } else if (w === "until") {
             if (!stack.length || stack[stack.length - 1].t !== "repeat") {
-              return { ok: false, line: li + 1, msg: `L${li + 1}: unexpected 'until'` };
+              return { ok: false, line: lineNo, msg: `L${lineNo}: unexpected 'until'` };
             }
             stack.pop();
           }
+          continue;
         }
+
+        i++;
       }
+
       if (stack.length > 0) {
         const top = stack[stack.length - 1];
         return { ok: false, line: top.line, msg: `L${top.line}: unclosed '${top.t}'` };
       }
-      return { ok: true, msg: `OK · ${lines.length} lines balanced` };
+      return { ok: true, msg: `OK · ${lineNo} lines balanced` };
     }
 
     function jumpToLine(lineNum) {
@@ -1408,8 +1569,7 @@ return {
       const res = checkLuaBalance(cm.getDoc());
       errorLine = (!res.ok && res.line) ? res.line : -1;
       cm.setErrorLine(errorLine);
-      statusMsg.className = "editor-status-msg " + (res.ok ? "ok" : "err");
-      statusMsg.textContent = res.msg;
+      setStatusMsg("editor-status-msg " + (res.ok ? "ok" : "err"), res.msg);
       appendLog(res.ok ? "ok" : "warn", `[check] ${state.activeFile}: ${res.msg}`);
       if (!res.ok && res.line) jumpToLine(res.line);
       showToast(res.msg);
@@ -1458,23 +1618,53 @@ return {
     $("#btn-find-toggle").addEventListener("click", () => {
       const open = $("#find-bar").classList.toggle("open");
       if (open) { $("#find-input").focus(); runFind(); }
+      else if (cm) cm.focus();
     });
     $("#btn-find-case").addEventListener("click", () => {
       findCaseSensitive = !findCaseSensitive;
       $("#btn-find-case").classList.toggle("active", findCaseSensitive);
       runFind();
     });
-    $("#btn-find-close").addEventListener("click", () => $("#find-bar").classList.remove("open"));
+    $("#btn-find-close").addEventListener("click", () => {
+      $("#find-bar").classList.remove("open");
+      if (cm) cm.focus();
+    });
     $("#find-input").addEventListener("input", runFind);
+    $("#find-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        selectMatch(e.shiftKey ? findIndex - 1 : findIndex + 1);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        $("#find-bar").classList.remove("open");
+        if (cm) cm.focus();
+      }
+    });
+    $("#replace-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        $("#btn-replace-one").click();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        $("#find-bar").classList.remove("open");
+        if (cm) cm.focus();
+      }
+    });
     $("#btn-find-next").addEventListener("click", () => selectMatch(findIndex + 1));
     $("#btn-find-prev").addEventListener("click", () => selectMatch(findIndex - 1));
     $("#btn-replace-one").addEventListener("click", () => {
       if (!findMatches.length) return;
       const q = $("#find-input").value;
       const rep = $("#replace-input").value;
-      const start = findMatches[Math.max(0, findIndex)];
+      const prevIdx = Math.max(0, findIndex);
+      const start = findMatches[prevIdx];
       cm.replaceRange(start, start + q.length, rep, start + rep.length, { focus: false });
       runFind();
+      if (findMatches.length > 0 && prevIdx > 0) {
+        const nextIdx = Math.min(prevIdx, findMatches.length - 1);
+        findIndex = nextIdx;
+        $("#find-count").textContent = `${nextIdx + 1}/${findMatches.length}`;
+      }
     });
     $("#btn-replace-all").addEventListener("click", () => {
       const q = $("#find-input").value;
@@ -1536,17 +1726,17 @@ return {
       showToast(state.wordWrap ? "Word wrap: ON" : "Word wrap: OFF");
     });
 
-    // CodeMirror -> app state/callback glue
+    // CodeMirror -> app state/callback glue (single doc copy + zero redundant DOM writes)
     function onCodeChanged() {
       if (!cm) return;
-      state.buffers[state.activeFile] = cm.getDoc();
+      cachedDoc = cm.getDoc();
+      state.buffers[state.activeFile] = cachedDoc;
       dirtyFiles.add(state.activeFile);
       errorLine = -1;
-      statusMsg.className = "editor-status-msg";
-      statusMsg.textContent = defaultStatusFor(state.activeFile);
+      setStatusMsg("editor-status-msg", defaultStatusFor(state.activeFile));
       updateSaveIndicator();
-      updateUndoRedoButtons();
       renderTabs();
+      scheduleIdRescan();
       schedulePersist();
     }
 
@@ -1556,19 +1746,27 @@ return {
         onCodeChanged();
       }
       if (info.selectionSet) window.__plusePerf.selections++;
-      updateCursorUI();
-      updateUndoRedoButtons();
+      if (info.docChanged || info.selectionSet) {
+        updateCursorUI();
+      }
+      if (info.docChanged || info.selectionSet) {
+        updateUndoRedoButtons();
+      }
       if ((info.docChanged || info.selectionSet) && !info.suppressAutocomplete) {
         updateAutocomplete();
       }
       if (info.focusChanged) handleEditorFocus(info.hasFocus);
     }
 
+    let focusBlurTimer = null;
     function handleEditorFocus(focused) {
+      clearTimeout(focusBlurTimer);
+      focusBlurTimer = null;
       if (focused) {
-        if (window.innerWidth <= 520) appShell.classList.add("typing-mode");
+        if (!EMBEDDED && window.innerWidth <= 520) appShell.classList.add("typing-mode");
       } else {
-        setTimeout(() => {
+        focusBlurTimer = setTimeout(() => {
+          focusBlurTimer = null;
           if (!cm || cm.hasFocus()) return;
           appShell.classList.remove("typing-mode");
           hideAutocomplete();
@@ -1576,6 +1774,11 @@ return {
       }
     }
 
+    // Keep software keyboard open when tapping editor toolbar actions
+    for (const sel of ["#btn-undo", "#btn-redo", "#btn-check-lua", "#btn-save", "#btn-font-dec", "#btn-font-inc", "#btn-wrap-toggle"]) {
+      const el = $(sel);
+      if (el) el.addEventListener("pointerdown", (e) => { e.preventDefault(); });
+    }
     $("#btn-undo").addEventListener("click", () => cm.undo());
     $("#btn-redo").addEventListener("click", () => cm.redo());
 
@@ -1619,7 +1822,41 @@ return {
       acIndex = 0;
       acReplaceRange = null;
       acDrag = null;
+      acLastSignature = "";
+      if (acPosRaf !== null) {
+        cancelAnimationFrame(acPosRaf);
+        acPosRaf = null;
+      }
       acPopup.classList.remove("open", "dragging");
+    }
+
+    function scheduleAcPosition() {
+      if (acPosRaf !== null) return;
+      acPosRaf = requestAnimationFrame(() => {
+        acPosRaf = null;
+        positionAutocomplete();
+      });
+    }
+
+    function scheduleIdRescan() {
+      if (fileExtLower(state.activeFile) !== "lua") return;
+      clearTimeout(idScanTimer);
+      idScanTimer = setTimeout(() => {
+        idScanTimer = null;
+        if (!cm || fileExtLower(state.activeFile) !== "lua") return;
+        const pos = cm.getSelection().head;
+        const buf = cachedDoc;
+        const fromIdx = Math.max(0, buf.lastIndexOf("\n", Math.max(0, pos - 3000)));
+        const toNl = buf.indexOf("\n", Math.min(buf.length, pos + 3000));
+        const chunk = buf.slice(fromIdx, toNl === -1 ? buf.length : toNl);
+        const words = chunk.match(/\b[a-zA-Z_][a-zA-Z0-9_]{2,}\b/g) || [];
+        const unique = new Set();
+        for (let i = 0; i < words.length; i++) {
+          unique.add(words[i]);
+          if (unique.size >= 160) break;
+        }
+        cachedBufferIds = Array.from(unique);
+      }, 220);
     }
 
     function positionAutocomplete() {
@@ -1687,7 +1924,7 @@ return {
         return;
       }
       const pos = sel.head;
-      const buf = cm.getDoc();
+      const buf = cachedDoc;
       const m = buf.slice(Math.max(0, pos - 80), pos).match(/([a-zA-Z_][a-zA-Z0-9_.]*)$/);
       if (!m || m[1].length < 2) { hideAutocomplete(); return; }
       const prefix = m[1];
@@ -1699,58 +1936,68 @@ return {
         if (s.label.toLowerCase().startsWith(lower) && s.label !== prefix) {
           seen.add(s.label);
           matches.push(s);
+          if (matches.length >= 8) break;
         }
       }
-      // Also suggest identifiers already defined near the cursor.
-      // Bounded window (±8k chars) keeps typing O(1) on large files.
-      const fromIdx = Math.max(0, buf.lastIndexOf("\n", Math.max(0, pos - 8000)));
-      const toNl = buf.indexOf("\n", Math.min(buf.length, pos + 8000));
-      const chunk = buf.slice(fromIdx, toNl === -1 ? buf.length : toNl);
-      const words = chunk.match(/\b[a-zA-Z_][a-zA-Z0-9_]{2,}\b/g) || [];
-      for (const w of words) {
-        if (!seen.has(w) && w !== prefix && w.toLowerCase().startsWith(lower)) {
-          seen.add(w);
-          matches.push({ label: w, kind: "var", insert: w });
-          if (matches.length >= 10) break;
+      if (matches.length < 8) {
+        // Use cached identifier list (populated lazily after typing pauses).
+        if (!cachedBufferIds.length && buf.length > 0 && buf.length <= 24000) {
+          const fromIdx = Math.max(0, buf.lastIndexOf("\n", Math.max(0, pos - 3000)));
+          const toNl = buf.indexOf("\n", Math.min(buf.length, pos + 3000));
+          const chunk = buf.slice(fromIdx, toNl === -1 ? buf.length : toNl);
+          const words = chunk.match(/\b[a-zA-Z_][a-zA-Z0-9_]{2,}\b/g) || [];
+          const unique = new Set();
+          for (let i = 0; i < words.length; i++) {
+            unique.add(words[i]);
+            if (unique.size >= 160) break;
+          }
+          cachedBufferIds = Array.from(unique);
+        }
+        for (let i = 0; i < cachedBufferIds.length; i++) {
+          const w = cachedBufferIds[i];
+          if (!seen.has(w) && w !== prefix && w.toLowerCase().startsWith(lower)) {
+            seen.add(w);
+            matches.push({ label: w, kind: "var", insert: w });
+            if (matches.length >= 8) break;
+          }
         }
       }
       if (!matches.length) { hideAutocomplete(); return; }
       acItems = matches.slice(0, 8);
-      acIndex = 0;
       acReplaceRange = { start: pos - prefix.length, end: pos };
 
-      const frag = document.createDocumentFragment();
-      acItems.forEach((item, idx) => {
-        const el = document.createElement("div");
-        el.className = "ac-item" + (idx === acIndex ? " selected" : "");
-        el.innerHTML = `<span>${escapeHtml(item.label)}</span><span class="ac-kind ${item.kind}">${item.kind}</span>`;
-        frag.appendChild(el);
-      });
-      acPopup.innerHTML = "";
-      acPopup.appendChild(frag);
-      acPopup.style.maxHeight = "";
-      acPopup.scrollTop = 0;
-      acPopup.classList.add("open");
-      positionAutocomplete();
+      const sig = acItems.map((it) => it.kind + ":" + it.label).join("|");
+      if (sig !== acLastSignature || !acPopup.classList.contains("open")) {
+        acLastSignature = sig;
+        acIndex = 0;
+        const frag = document.createDocumentFragment();
+        acItems.forEach((item, idx) => {
+          const el = document.createElement("div");
+          el.className = "ac-item" + (idx === acIndex ? " selected" : "");
+          el.innerHTML = `<span>${escapeHtml(item.label)}</span><span class="ac-kind ${item.kind}">${item.kind}</span>`;
+          frag.appendChild(el);
+        });
+        acPopup.innerHTML = "";
+        acPopup.appendChild(frag);
+        acPopup.style.maxHeight = "";
+        acPopup.scrollTop = 0;
+        acPopup.classList.add("open");
+      }
+      scheduleAcPosition();
     }
 
-    // Tap to accept, drag to scroll suggestions (works even with touch-action: none)
+    // Tap to accept; native touch scrolling works via touch-action: pan-y
+    acPopup.addEventListener("mousedown", (e) => e.preventDefault());
     acPopup.addEventListener("pointerdown", (e) => {
       if (!acPopup.classList.contains("open")) return;
       const item = e.target && e.target.closest ? e.target.closest(".ac-item") : null;
       acDrag = { id: e.pointerId, y: e.clientY, startTop: acPopup.scrollTop, item, moved: false };
-      e.preventDefault(); // keep keyboard focus on the editor
-      try { acPopup.setPointerCapture(e.pointerId); } catch {}
+      if (e.pointerType !== "touch") e.preventDefault(); // keep keyboard focus on desktop/mouse
     });
     acPopup.addEventListener("pointermove", (e) => {
       if (!acDrag || e.pointerId !== acDrag.id) return;
       const dy = e.clientY - acDrag.y;
-      if (!acDrag.moved && Math.abs(dy) > 4) acDrag.moved = true;
-      if (acDrag.moved) {
-        e.preventDefault();
-        acPopup.scrollTop = acDrag.startTop - dy;
-        acPopup.classList.add("dragging");
-      }
+      if (!acDrag.moved && Math.abs(dy) > 6) acDrag.moved = true;
     });
     function endAcPointer(e, cancelled) {
       if (!acDrag || e.pointerId !== acDrag.id) return;
@@ -1764,9 +2011,6 @@ return {
     }
     acPopup.addEventListener("pointerup", (e) => endAcPointer(e, false));
     acPopup.addEventListener("pointercancel", (e) => endAcPointer(e, true));
-    acPopup.addEventListener("lostpointercapture", (e) => {
-      if (acDrag && acDrag.id === e.pointerId) { acDrag = null; acPopup.classList.remove("dragging"); }
-    });
     acPopup.addEventListener("wheel", (e) => {
       if (!acPopup.classList.contains("open")) return;
       e.preventDefault();
@@ -1816,24 +2060,25 @@ return {
       if (cm) cm.insertToken(tok);
     }
 
-    // Token chips insert on tap only (a swipe scrolls the strip instead of inserting)
+    // Token chips insert on tap only (no pointer capture so horizontal swipe stays smooth)
     document.querySelectorAll(".quick-tokens .qchip[data-tok]").forEach((chip) => {
       let press = null;
+      chip.addEventListener("mousedown", (e) => e.preventDefault());
       chip.addEventListener("pointerdown", (e) => {
-        e.preventDefault(); // keep keyboard focus
+        if (e.pointerType !== "touch") e.preventDefault(); // keep keyboard focus without killing touch swipe
         press = { x: e.clientX, y: e.clientY, id: e.pointerId };
-        try { chip.setPointerCapture(e.pointerId); } catch {}
       });
       chip.addEventListener("pointerup", (e) => {
         if (!press || press.id !== e.pointerId) return;
         const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
         press = null;
-        if (moved < 8) insertToken(chip.dataset.tok);
+        if (moved < 10) insertToken(chip.dataset.tok);
       });
       chip.addEventListener("pointercancel", () => { press = null; });
     });
 
     $("#btn-kb-hide").addEventListener("click", () => {
+      hideAutocomplete();
       if (cm) cm.blur();
       appShell.classList.remove("typing-mode");
     });
@@ -1842,6 +2087,7 @@ return {
     $("#btn-comment").addEventListener("pointerdown", (e) => { e.preventDefault(); toggleComment(); });
     $("#btn-dup-line").addEventListener("pointerdown", (e) => { e.preventDefault(); duplicateLine(); });
     $("#btn-del-line").addEventListener("pointerdown", (e) => { e.preventDefault(); deleteLine(); });
+    $("#btn-copy-code").addEventListener("mousedown", (e) => e.preventDefault());
 
     $("#btn-copy-code").addEventListener("click", async () => {
       try {
@@ -1854,12 +2100,15 @@ return {
     });
 
     $("#btn-save").addEventListener("click", () => {
-      state.buffers[state.activeFile] = cm.getDoc();
+      cachedDoc = cm.getDoc();
+      state.buffers[state.activeFile] = cachedDoc;
       dirtyFiles.delete(state.activeFile);
+      clearTimeout(persistTimer);
+      persistTimer = null;
       persistWorkspace();
       updateSaveIndicator();
       renderTabs();
-      renderFileList();
+      if (!EMBEDDED && activeView === "files") renderFileList();
       showToast(`Saved ${state.activeFile}`);
     });
 
@@ -1871,9 +2120,16 @@ return {
       if (bar.classList.contains("open")) $("#new-file-name").focus();
     });
     $("#btn-cancel-new").addEventListener("click", () => $("#new-file-bar").classList.remove("open"));
+    $("#new-file-name").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); $("#btn-create-file").click(); }
+      else if (e.key === "Escape") { e.preventDefault(); $("#new-file-bar").classList.remove("open"); }
+    });
     $("#btn-create-file").addEventListener("click", () => {
-      let name = ($("#new-file-name").value || "").trim().replace(/^\/+/, "");
+      let name = ($("#new-file-name").value || "").trim().replace(/\\/g, "/").replace(/^\/+/, "").replace(/\/+/g, "/");
       if (!name) return showToast("Nhập tên file");
+      if (name.split("/").some((seg) => seg === ".." || seg === "" || seg === ".")) {
+        return showToast("Tên file không hợp lệ");
+      }
       if (!/\.(lua|json|md|txt)$/.test(name)) name += ".lua";
       if (state.buffers[name] !== undefined) return showToast("File đã tồn tại");
       state.buffers[name] = name.endsWith(".json") ? "{\n}\n" : `-- ${name}\n`;
@@ -1922,8 +2178,9 @@ return {
 
     // Bridge API for Flutter WebView
     window.__pluseInsert = insertToken;
-    window.__pluseSetDocument = (path, content) => {
+    window.__pluseSetDocument = (path, content, options = {}) => {
       state.buffers[path] = content;
+      if (options && options.markClean) dirtyFiles.delete(path);
       openFile(path);
     };
     window.__pluseOpenFile = (path) => {
@@ -1998,6 +2255,8 @@ return {
       s: 0.25 + (i % 5) * 0.12,
     }));
     let cachedBgGrad = null;
+    let cachedHaloGrad = null;
+    let cachedOrbGrad = null;
     let cw = 0, ch = 0;
     let taps = 0, lastTouch = null, tAccum = 0, lastTs = 0, fpsFrames = 0, fpsTimer = 0;
 
@@ -2020,6 +2279,13 @@ return {
       cachedBgGrad = ctx.createRadialGradient(cw * 0.5, ch * 0.45, 20, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.72);
       cachedBgGrad.addColorStop(0, "#14182a");
       cachedBgGrad.addColorStop(1, "#090b11");
+      cachedHaloGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, 64);
+      cachedHaloGrad.addColorStop(0, "rgba(130,170,255,0.28)");
+      cachedHaloGrad.addColorStop(1, "rgba(130,170,255,0)");
+      cachedOrbGrad = ctx.createRadialGradient(-7, -7, 3, 0, 0, 30);
+      cachedOrbGrad.addColorStop(0, "#b8eaff");
+      cachedOrbGrad.addColorStop(0.55, "#82aaff");
+      cachedOrbGrad.addColorStop(1, "#5c7cfa");
       drawFrame(0);
     }
 
@@ -2029,14 +2295,15 @@ return {
       ctx.fillStyle = cachedBgGrad || "#090b11";
       ctx.fillRect(0, 0, cw, ch);
 
+      ctx.fillStyle = "#82aaff";
       for (let i = 0; i < stars.length; i++) {
         const st = stars[i];
         const sx = (st.x * cw + tAccum * 4 * st.s) % cw;
         const sy = st.y * ch;
-        const tw = 0.16 + 0.18 * Math.sin(tAccum * 1.8 * st.s + sx * 0.05);
-        ctx.fillStyle = `rgba(130,170,255,${tw.toFixed(2)})`;
+        ctx.globalAlpha = 0.16 + 0.18 * Math.sin(tAccum * 1.8 * st.s + sx * 0.05);
         ctx.beginPath(); ctx.arc(sx, sy, st.r, 0, Math.PI * 2); ctx.fill();
       }
+      ctx.globalAlpha = 1;
 
       const cx = cw * 0.5, cy = ch * 0.48;
       ctx.strokeStyle = "rgba(52,60,88,0.35)"; ctx.lineWidth = 1;
@@ -2048,32 +2315,40 @@ return {
       const radarR = 54 + (tAccum * 26) % 72;
       const radarA = Math.max(0, 0.28 * (1 - (radarR - 54) / 72));
       ctx.beginPath(); ctx.arc(cx, cy, radarR, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(137,221,255,${radarA.toFixed(2)})`; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.strokeStyle = "#89ddff"; ctx.globalAlpha = radarA; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.globalAlpha = 1;
 
       for (let i = rings.length - 1; i >= 0; i--) {
         const ring = rings[i];
         ring.r += dt * simConfig.ringSpeed;
         ring.a = Math.max(0, ring.a - dt * 0.85);
         ctx.beginPath(); ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(${ring.color},${ring.a.toFixed(2)})`; ctx.lineWidth = 2.2; ctx.stroke();
+        ctx.strokeStyle = ring.colorHex || `rgb(${ring.color})`;
+        ctx.globalAlpha = ring.a;
+        ctx.lineWidth = 2.2; ctx.stroke();
         if (ring.a <= 0.02) rings.splice(i, 1);
       }
+      ctx.globalAlpha = 1;
 
       if (lastTouch && lastTouch.a > 0.04) {
         lastTouch.a = Math.max(0, lastTouch.a - dt * 0.7);
-        ctx.fillStyle = `rgba(169,220,118,${lastTouch.a.toFixed(2)})`;
+        ctx.globalAlpha = lastTouch.a;
+        ctx.fillStyle = "#a9dc76";
         ctx.font = "600 9.5px 'JetBrains Mono', monospace"; ctx.textAlign = "left";
         ctx.fillText(`(${lastTouch.x},${lastTouch.y})`, lastTouch.x + 8, lastTouch.y - 6);
+        ctx.globalAlpha = 1;
       }
 
       const orbR = (isFullscreenRun ? simConfig.baseRadius + 6 : simConfig.baseRadius) + Math.sin(tAccum * 2.8) * 3.5;
-      const halo = ctx.createRadialGradient(cx, cy, orbR * 0.4, cx, cy, orbR * 2.2);
-      halo.addColorStop(0, "rgba(130,170,255,0.28)"); halo.addColorStop(1, "rgba(130,170,255,0)");
-      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, orbR * 2.2, 0, Math.PI * 2); ctx.fill();
-
-      const orbGrad = ctx.createRadialGradient(cx - 7, cy - 7, 3, cx, cy, orbR);
-      orbGrad.addColorStop(0, "#b8eaff"); orbGrad.addColorStop(0.55, "#82aaff"); orbGrad.addColorStop(1, "#5c7cfa");
-      ctx.fillStyle = orbGrad; ctx.beginPath(); ctx.arc(cx, cy, orbR, 0, Math.PI * 2); ctx.fill();
+      const orbScale = orbR / 30;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(orbScale, orbScale);
+      ctx.fillStyle = cachedHaloGrad || "rgba(130,170,255,0.2)";
+      ctx.beginPath(); ctx.arc(0, 0, 64, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = cachedOrbGrad || "#82aaff";
+      ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
 
       ctx.strokeStyle = "rgba(230,234,255,0.35)"; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(cx, cy, orbR + 9, 0, Math.PI * 2); ctx.stroke();
@@ -2137,7 +2412,11 @@ return {
         requestAnimationFrame(() => { resizeCanvas(); startLoop(); });
       } else {
         stopLoop();
-        if (viewName === "code") {
+        if (viewName === "files") {
+          renderFileList();
+        } else if (viewName === "sync") {
+          updateStorageLabel(lastStorageBytes);
+        } else if (viewName === "code") {
           revealActiveTab();
           updateCursorUI();
           requestAnimationFrame(() => {
@@ -2178,7 +2457,11 @@ return {
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left, y = e.clientY - rect.top;
       if (rings.length >= MAX_RINGS) rings.shift();
-      rings.push({ x, y, r: 10, a: 1.0, color: rings.length % 2 === 0 ? simConfig.primaryColor : simConfig.secondaryColor });
+      rings.push({
+        x, y, r: 10, a: 1.0,
+        color: rings.length % 2 === 0 ? simConfig.primaryColor : simConfig.secondaryColor,
+        colorHex: rings.length % 2 === 0 ? "#82aaff" : "#c792ea",
+      });
       taps++;
       lastTouch = { x: Math.round(x), y: Math.round(y), a: 0.9 };
       tapReadout.textContent = `${taps} ring${taps === 1 ? "" : "s"}`;
@@ -2201,44 +2484,49 @@ return {
         e.preventDefault();
         $("#find-bar").classList.add("open");
         $("#find-input").focus();
+        runFind();
       }
     });
 
     document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchView(btn.dataset.view)));
     $("#top-run-btn").addEventListener("click", () => switchView("run"));
 
-    // Keep CodeMirror metrics in sync across viewport/keyboard/window-size changes
+    // Keep CodeMirror metrics & cursor visible across keyboard/window resize (coalesced via rAF)
     let lastHostW = 0;
     let lastHostH = 0;
     function handleEditorResize() {
+      resizeRaf = null;
       if (activeView !== "code") return;
       const w = cmHost.clientWidth;
       const h = cmHost.clientHeight;
       if (w === lastHostW && h === lastHostH) return;
+      const shrank = lastHostH > 0 && h > 0 && (lastHostH - h) > 80;
       lastHostW = w;
       lastHostH = h;
-      if (cm) cm.requestMeasure();
+      if (cm) {
+        cm.requestMeasure();
+        if (shrank && cm.hasFocus()) {
+          const sel = cm.getSelection();
+          cm.scrollRangeIntoView(sel.head, sel.head, "nearest");
+        }
+      }
       updateCursorUI();
-      if (acPopup.classList.contains("open")) positionAutocomplete();
+      if (acPopup.classList.contains("open")) scheduleAcPosition();
+    }
+    function scheduleEditorResize() {
+      if (resizeRaf !== null) return;
+      resizeRaf = requestAnimationFrame(handleEditorResize);
     }
     if (typeof ResizeObserver !== "undefined") {
-      new ResizeObserver(handleEditorResize).observe(cmHost);
+      new ResizeObserver(scheduleEditorResize).observe(cmHost);
     }
     window.addEventListener("resize", () => {
-      lastHostW = 0;
-      lastHostH = 0;
-      handleEditorResize();
+      scheduleEditorResize();
       if (activeView === "run") resizeCanvas();
-      updateQuickFades();
-      if (acPopup.classList.contains("open")) positionAutocomplete();
+      if (activeView === "code") updateQuickFades();
     });
     if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", () => {
-        lastHostW = 0;
-        lastHostH = 0;
-        handleEditorResize();
-        requestAnimationFrame(() => { if (acPopup.classList.contains("open")) positionAutocomplete(); });
-      });
+      window.visualViewport.addEventListener("resize", scheduleEditorResize);
     }
     window.addEventListener("pagehide", () => {
       clearTimeout(persistTimer);
@@ -2267,9 +2555,10 @@ return {
       onGutterClick: (ln) => jumpToLine(ln),
       onGoto: () => openGotoBar(),
       onScroll: () => {
-        if (acPopup.classList.contains("open")) positionAutocomplete();
+        if (acPopup.classList.contains("open")) scheduleAcPosition();
       },
     });
+    lastAppliedWrap = Boolean(state.wordWrap);
     window.__pluseCm = cm;
     applyEditorPrefs();
     openFile(state.activeFile);
@@ -2279,7 +2568,7 @@ return {
     requestAnimationFrame(() => {
       if (cm) cm.requestMeasure();
       updateQuickFades();
-      window.PluseEditor?.notifyHost?.("ready", { engine: "codemirror6", version: "0.1.2" });
+      window.PluseEditor?.notifyHost?.("ready", { engine: "codemirror6", version: "0.1.3" });
       window.__plusePerf.readyAt = Date.now();
     });
   </script>

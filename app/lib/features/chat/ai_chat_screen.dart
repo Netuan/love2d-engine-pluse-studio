@@ -22,7 +22,7 @@ class AiChatScreen extends StatelessWidget {
               SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'AI Provider · not connected (Phase 2)',
+                  'AI Provider · OpenRouter (BYOK ready, chờ API key)',
                   style: TextStyle(fontSize: 12, color: TokyoNightColors.fgMuted),
                 ),
               ),
@@ -76,7 +76,7 @@ class AiChatScreen extends StatelessWidget {
               const Expanded(
                 child: TextField(
                   enabled: false,
-                  decoration: InputDecoration(hintText: 'Connect GitHub token to enable AI...'),
+                  decoration: InputDecoration(hintText: 'Configure OpenRouter / BYOK API key to enable AI...'),
                 ),
               ),
               const SizedBox(width: 8),

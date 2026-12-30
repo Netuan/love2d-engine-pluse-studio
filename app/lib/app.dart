@@ -71,6 +71,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
       ),
       RunnerScreen(
         projectName: _projectName,
+        isActive: _index == 2,
         onFullscreenChanged: _setRunnerFullscreen,
       ),
       const AiChatScreen(),
@@ -113,7 +114,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      'main · $_activeFile · v0.1.2',
+                      'main · $_activeFile · v0.1.3',
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: TokyoNightColors.comment),
                     ),

@@ -4,6 +4,7 @@
 Dùng: python3 tools/bundle_editor.py
 Xuất: editor/pluse-studio-preview.html
 """
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,13 +39,9 @@ def main() -> None:
     asset_out.parent.mkdir(parents=True, exist_ok=True)
     asset_out.write_text(asset_html, encoding="utf-8")
 
-    # Kiểm tra nhanh: không còn tham chiếu file ngoài
-    leftovers = [
-        line.strip()
-        for line in out_html.splitlines()
-        if ('src="' in line or "href=\"" in line)
-        and "<script" in line or ('src="' in line and '.js' in line)
-    ]
+    # Kiểm tra nhanh: không còn tham chiếu file script ngoài
+    external_re = re.compile(r'<script\b[^>]*\bsrc\s*=', re.IGNORECASE)
+    leftovers = external_re.findall(out_html)
     print(
         f"OK -> {out} ({out.stat().st_size} bytes); "
         f"external script còn lại: {len(leftovers)}"
