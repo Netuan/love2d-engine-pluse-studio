@@ -24,7 +24,7 @@ jobs:
         with:
           packages: platform-tools
       - name: Install LÖVE Android native build toolchain
-        run: sdkmanager --install "platforms;android-37" "ndk;30.0.16248370" "cmake;3.31.0"
+        run: sdkmanager --install "platforms;android-36" "ndk;30.0.16248370" "cmake;3.31.0"
       - uses: actions/cache@v4
         with:
           path: |
@@ -45,6 +45,7 @@ jobs:
           sed -i 's/^app.application_id=.*/app.application_id=studio.pluse.runner/' gradle.properties
           sed -i 's/^app.name=.*/app.name=Pluse Runner/' gradle.properties
           sed -i 's/^app.orientation=.*/app.orientation=portrait/' gradle.properties
+          sed -i 's/compileSdk 37/compileSdk 36/; s/targetSdk 37/targetSdk 36/' app/build.gradle
       - name: Build Pluse Runner companion APK (LÖVE 12.0)
         working-directory: ${{ runner.temp }}/love-android
         run: ./gradlew --no-daemon assembleNormalNoRecordRelease
