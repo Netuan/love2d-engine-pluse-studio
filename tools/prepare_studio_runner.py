@@ -55,17 +55,26 @@ def patch_manifest(android: Path) -> None:
 
 
 def patch_gradle(android: Path) -> None:
-    gradle_path = android / "app/build.gradle"
+    gradle_candidates = [
+        android / "app/build.gradle.kts",
+        android / "app/build.gradle",
+    ]
+    gradle_path = next((path for path in gradle_candidates if path.is_file()), None)
+    if gradle_path is None:
+        raise SystemExit(f"Could not find app/build.gradle or app/build.gradle.kts in {android}")
+
     gradle = gradle_path.read_text(encoding="utf-8")
     if "androidx.core:core:" not in gradle:
         dependencies_match = re.search(r"dependencies\s*\{", gradle)
-        if not dependencies_match:
-            raise SystemExit(f"Could not find dependencies block in {gradle_path}")
-        gradle = (
-            gradle[: dependencies_match.end()]
-            + '\n    implementation "androidx.core:core:1.13.1"'
-            + gradle[dependencies_match.end() :]
+        dependency = (
+            '    implementation("androidx.core:core:1.13.1")'
+            if gradle_path.suffix == ".kts"
+            else '    implementation "androidx.core:core:1.13.1"'
         )
+        if dependencies_match:
+            gradle = gradle[: dependencies_match.end()] + "\n" + dependency + gradle[dependencies_match.end() :]
+        else:
+            gradle = gradle.rstrip() + "\n\ndependencies {\n" + dependency + "\n}\n"
     gradle = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 24", gradle)
     gradle = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", gradle)
     gradle_path.write_text(gradle, encoding="utf-8")
