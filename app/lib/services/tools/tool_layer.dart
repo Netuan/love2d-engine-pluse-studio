@@ -126,7 +126,7 @@ class InMemoryToolLayer implements PluseToolLayer {
       return onRunGame!(entry);
     }
     _appendLog('[run] Native runner unavailable — verified $entry exists');
-    return ToolResult.fail(
+    return const ToolResult.fail(
       'Native LÖVE runner not attached yet (MethodChannel pending)',
       log: 'BLOCKED: native runner missing',
     );
