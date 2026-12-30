@@ -391,7 +391,15 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
 
 - Sau thảo luận với người dùng, **supersede** hướng nhúng LÖVE Activity/libs vào APK Studio ở mục B5 ngay trên: làm companion **Pluse Runner** riêng build từ `love2d/love-android`. Lý do: giữ LÖVE upstream ít patch native hơn và tách vòng đời Flutter khỏi SDL; đổi lại phải cài hai APK và MVP chưa stream log/stop.
 - Handoff đầy đủ: [`docs/LOVE_RUNNER_ARCHITECTURE.md`](LOVE_RUNNER_ARCHITECTURE.md). Studio export workspace → `.love` trong cache → FileProvider read URI → explicit `ACTION_SEND` đến package `studio.pluse.runner`; Runner upstream nhận qua `IntentReceiverActivity`.
-- Workflow đang được sửa để build/upload artifact Studio và Runner riêng. Hướng tích hợp trực tiếp trong APK được tháo khỏi source hiện tại; không ghi nhận thành công runtime cho đến khi CI + máy Android chứng minh được.
+- Workflow build/upload artifact Studio và Runner riêng. CI run `52730478226` đã build thành công hai APK trong 29m25s; runtime vẫn chưa được xác nhận trên thiết bị.
 - Source hiện tại đã chuyển sang protocol companion: `RunnerScreen` check package, export CodeMirror files, archive `.love`, gửi `ACTION_SEND`; `tools/prepare_studio_runner.py` thêm package query + FileProvider + MethodChannel vào generated Android Studio; workflow upload Runner và Studio thành artifact riêng. UI đã bỏ 2 mode giả; Runner full-screen là hành vi MVP.
 - **Local verification sau pivot:** editor 23/23, Lua lint 5 file sạch, LuaJIT 5/5; script launcher glue chạy trên Flutter Android fixture và manifest XML/package visibility/FileProvider validation pass. Fixture không chứng minh Intent Android thật.
-- **Acceptance vẫn pending:** build xanh cả hai APK; cài ARM64; xác nhận Studio tìm Runner, URI đọc được, game template chạy, Back quay về Studio, và thiếu Runner/path/file lớn được xử lý đúng. B5 tiếp tục chưa tick.
+- **Acceptance runtime vẫn pending:** cài ARM64; xác nhận Studio tìm Runner, URI đọc được, game template chạy, Back quay về Studio, và thiếu Runner/path/file lớn được xử lý đúng. B5 tiếp tục chưa tick.
+
+### B5: CI build và APK test đã ký (30/12/2026)
+
+- GitHub Actions run [`52730478226`](https://github.com/Netuan/love2d-engine-pluse-studio/actions/runs/52730478226) PASS: build Pluse Runner từ LÖVE Android 12.0, cài launcher glue vào Studio, `flutter analyze`/test, build Studio release và upload hai artifacts.
+- Artifact Runner ban đầu là `release-unsigned.apk`. Workflow [`sign-runner-apk.yml`](../.github/workflows/sign-runner-apk.yml) ký bằng test keystore tạm trên CI. Run [`52736771454`](https://github.com/Netuan/love2d-engine-pluse-studio/actions/runs/52736771454) PASS; `apksigner verify` qua cho cả hai APK và `aapt dump badging` xác nhận package Runner `studio.pluse.runner`, Studio `studio.pluse.pluse_studio`.
+- APK test đã tải về workspace: `build-output/apks/pluse-runner.apk` (56,260,426 bytes, SHA-256 `696b3384771c1eeaa81a289aa5f4d462f3c5b15f2266ee7897ca33bf28e35bb7`) và `build-output/apks/pluse-studio.apk` (45,646,862 bytes, SHA-256 `d288bef0a7574a94c19336fb669abe41c17cbdc3f2e624278cb754fd69898d97`). Cả hai có signing block hợp lệ và ZIP CRC sạch.
+- Cách test: cài Pluse Runner trước, sau đó cài Pluse Studio; mở project và bấm Run. APK Runner dùng khóa test tạm, nên đây là bản cài mới để thử, không dùng cập nhật đè một bản Runner ký bằng khóa khác.
+- **Chưa có device proof:** cần xác nhận trên Android thật rằng Studio chuyển `.love` qua Intent, game chạy trong Runner và Back quay về Studio. P0.7/B5 vẫn PARTIAL cho đến lúc có bằng chứng này.

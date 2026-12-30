@@ -60,7 +60,7 @@ GitHub repo (mỗi project)
 - [x] Thử branch `presence` + polling ETag giữa 2 tài khoản. *(PASS 27/12/2026: tạo branch `presence` + `presence/Netuan.json`; probe gửi `If-None-Match` nhận `304 Not Modified`; phía 2 tài khoản thật vẫn chờ collaborator)*
 - [ ] Chốt + thử AI provider thay GitHub Models (**đã chốt OpenRouter mặc định + BYOK preset**; đã có adapter `OpenAiCompatibleProvider`; chờ API key/OAuth để gọi thử thật streaming/401/429 và ghi bằng chứng)
 - [x] Thử GitHub Actions: workflow lint + unit test Lua, đọc check run. *(PASS 27/12/2026: `Lua CI` run 52107260207 success trên `main`; lint + test LuaJIT & Lua 5.1 pass)*
-- [ ] Kiểm chứng Studio → Pluse Runner companion chạy "Hello" trên Android (iOS qua CI/macOS để sau). *(Flutter shell APK đã có; B5 hai APK + Intent đang chờ CI/device proof)*
+- [ ] Kiểm chứng Studio → Pluse Runner companion chạy "Hello" trên Android (iOS qua CI/macOS để sau). *(CI build hai APK PASS: run `52730478226`; APK test đã ký và package IDs được xác minh: run `52736771454`; còn chờ cài/chạy trên máy Android thật. B5 chưa hoàn tất.)*
 - [x] Chốt cách build: cài toolchain local hay build APK/IPA bằng GitHub Actions. *(Chốt: GitHub Actions CI; APK debug tải về 87.1 MB, 151 entries, có AndroidManifest + 5 dex + flutter_assets)*
 
 ### Ghi nhận tiến độ dựng nền (27/12/2026)
