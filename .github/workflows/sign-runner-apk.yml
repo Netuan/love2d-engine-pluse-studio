@@ -1,0 +1,56 @@
+name: Sign Pluse Runner test APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: GitHub Actions run ID containing the unsigned Pluse Runner artifact
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  sign-runner-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install APK signing tools
+        run: sdkmanager --install "build-tools;35.0.0"
+      - uses: actions/download-artifact@v4
+        with:
+          name: pluse-runner-android-release
+          path: runner-input
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Align and sign test APK
+        run: |
+          set -euo pipefail
+          input_apk="$(find runner-input -type f -name '*.apk' -print -quit)"
+          test -n "$input_apk"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          key="$RUNNER_TEMP/pluse-runner-test.keystore"
+          aligned="$RUNNER_TEMP/pluse-runner-aligned.apk"
+          output="$RUNNER_TEMP/pluse-runner.apk"
+          keytool -genkeypair -keystore "$key" -storepass android -keypass android \
+            -alias pluse-runner-test -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Pluse Runner Test,O=Pluse Studio,C=US"
+          "$tools/zipalign" -f -p 4 "$input_apk" "$aligned"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias pluse-runner-test \
+            --ks-pass pass:android --key-pass pass:android --out "$output" "$aligned"
+          "$tools/apksigner" verify --verbose --print-certs "$output"
+          mkdir -p build-output
+          cp "$output" build-output/pluse-runner.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pluse-runner-android-test-signed
+          path: build-output/pluse-runner.apk
+          if-no-files-found: error
