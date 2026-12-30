@@ -31,11 +31,19 @@ jobs:
           path: runner-input
           run-id: ${{ inputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: pluse-studio-android-release
+          path: studio-input
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Align and sign test APK
         run: |
           set -euo pipefail
           input_apk="$(find runner-input -type f -name '*.apk' -print -quit)"
+          studio_apk="$(find studio-input -type f -name '*.apk' -print -quit)"
           test -n "$input_apk"
+          test -n "$studio_apk"
           tools="$ANDROID_HOME/build-tools/35.0.0"
           key="$RUNNER_TEMP/pluse-runner-test.keystore"
           aligned="$RUNNER_TEMP/pluse-runner-aligned.apk"
@@ -47,6 +55,9 @@ jobs:
           "$tools/apksigner" sign --ks "$key" --ks-key-alias pluse-runner-test \
             --ks-pass pass:android --key-pass pass:android --out "$output" "$aligned"
           "$tools/apksigner" verify --verbose --print-certs "$output"
+          "$tools/apksigner" verify --verbose --print-certs "$studio_apk"
+          "$tools/aapt" dump badging "$output" | sed -n '1p'
+          "$tools/aapt" dump badging "$studio_apk" | sed -n '1p'
           mkdir -p build-output
           cp "$output" build-output/pluse-runner.apk
       - uses: actions/upload-artifact@v4
