@@ -73,9 +73,26 @@ class EditorScreenState extends State<EditorScreen> {
     final raw = await _controller.runJavaScriptReturningResult(
       'JSON.stringify(window.PluseEditor?.exportProject?.() ?? null);',
     );
-    final decoded = raw is String ? jsonDecode(raw) : raw;
+    Object? decoded = raw;
+    // WebView implementations differ: Android may return JSON text, while
+    // other platforms can return an already-decoded object or nested JSON text.
+    for (var depth = 0; decoded is String && depth < 3; depth++) {
+      try {
+        decoded = jsonDecode(decoded as String);
+      } on FormatException {
+        break;
+      }
+    }
+    if (decoded is Map && decoded['files'] is String) {
+      try {
+        decoded = {...decoded, 'files': jsonDecode(decoded['files'] as String)};
+      } on FormatException {
+        // The shape check below reports an actionable error.
+      }
+    }
     if (decoded is! Map || decoded['files'] is! Map) {
-      throw StateError('Editor did not return a project file map.');
+      final shape = decoded is Map ? decoded.keys.join(', ') : decoded.runtimeType;
+      throw StateError('Editor export response is invalid ($shape). Reopen Code and retry Run.');
     }
     final result = <String, String>{};
     for (final entry in (decoded['files'] as Map).entries) {

@@ -148,19 +148,19 @@ const editorTheme = EditorView.theme(
       boxShadow: "inset -2px 0 0 var(--red)",
     },
     ".cm-activeLine": {
-      backgroundColor: "rgba(130,170,255,0.085)",
-      boxShadow: "inset 2px 0 0 rgba(130,170,255,0.7)",
+      backgroundColor: "rgba(130,170,255,0.10)",
+      boxShadow: "inset 2px 0 0 rgba(130,170,255,0.85)",
     },
     ".cm-error-line": {
       backgroundColor: "rgba(255,117,127,0.12)",
       boxShadow: "inset 2px 0 0 var(--red)",
     },
     ".cm-content ::selection": {
-      backgroundColor: "rgba(130,170,255,0.34)",
+      backgroundColor: "rgba(130,170,255,0.42)",
       color: "inherit",
     },
     ".cm-content::selection": {
-      backgroundColor: "rgba(130,170,255,0.34)",
+      backgroundColor: "rgba(130,170,255,0.42)",
     },
   },
   { dark: true }
