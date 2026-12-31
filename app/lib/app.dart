@@ -39,6 +39,8 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
   int _workspaceVersion = 0;
   String _activeFile = 'main.lua';
   String _projectName = 'pluse-starter';
+  String _activeProjectId = 'pluse-starter';
+  List<Map<String, dynamic>> _projects = const [];
   final WorkspaceTransfer _workspaceTransfer = WorkspaceTransfer();
 
   void _selectTab(int index) {
@@ -128,6 +130,159 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
     }
   }
 
+  Future<void> _loadProjects() async {
+    try {
+      final data = await _editorKey.currentState?.listProjects();
+      if (data == null || !mounted) return;
+      final list = data['projects'];
+      final activeName = data['activeName'];
+      final activeId = data['activeId'];
+      if (!mounted) return;
+      setState(() {
+        if (list is List) {
+          _projects = list.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+        }
+        if (activeName is String && activeName.isNotEmpty) _projectName = activeName;
+        if (activeId is String && activeId.isNotEmpty) _activeProjectId = activeId;
+      });
+    } catch (_) {
+      // Keep last known project list if WebView is not ready yet.
+    }
+  }
+
+  Future<String?> _askProjectName({required String title, String initial = ''}) async {
+    final controller = TextEditingController(text: initial);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(labelText: 'Tên project', hintText: 'vd. my-game'),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Hủy')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Xác nhận')),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result?.isEmpty == true ? null : result;
+  }
+
+  Future<void> _createProject() async {
+    final name = await _askProjectName(title: 'Tạo project mới', initial: 'my-game');
+    if (name == null || name.isEmpty || !mounted) return;
+    try {
+      await _editorKey.currentState?.createProject(name);
+      await _loadProjects();
+      if (mounted) setState(() => _workspaceVersion++);
+      _workspaceMessage('Đã tạo project "$name".');
+    } catch (error) {
+      _workspaceMessage('Tạo project thất bại: $error');
+    }
+  }
+
+  Future<void> _switchToProject(String id) async {
+    try {
+      await _editorKey.currentState?.switchProject(id);
+      await _loadProjects();
+      if (mounted) setState(() {
+        _workspaceVersion++;
+        _activeFile = 'main.lua';
+      });
+    } catch (error) {
+      _workspaceMessage('Chuyển project thất bại: $error');
+    }
+  }
+
+  Future<void> _renameProject(String id, String current) async {
+    final name = await _askProjectName(title: 'Đổi tên project', initial: current);
+    if (name == null || name.isEmpty || name == current || !mounted) return;
+    try {
+      await _editorKey.currentState?.renameProject(id, name);
+      await _loadProjects();
+    } catch (error) {
+      _workspaceMessage('Đổi tên thất bại: $error');
+    }
+  }
+
+  Future<void> _deleteProject(String id, String name) async {
+    if (id == _activeProjectId) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Xóa project "$name"?'),
+        content: const Text('Toàn bộ file/folder của project này sẽ bị xóa khỏi localStorage.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Hủy')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Xóa')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _editorKey.currentState?.deleteProject(id);
+      await _loadProjects();
+      if (mounted) setState(() => _workspaceVersion++);
+      _workspaceMessage('Đã xóa project "$name".');
+    } catch (error) {
+      _workspaceMessage('Xóa project thất bại: $error');
+    }
+  }
+
+  void _openProjectsSheet() {
+    _dismissKeyboard();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: TokyoNightColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              const Text('Projects', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () { Navigator.pop(sheetContext); _createProject(); },
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Tạo project'),
+              ),
+            ]),
+            const SizedBox(height: 6),
+            if (_projects.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Chưa có project.', style: TextStyle(fontSize: 12, color: TokyoNightColors.comment))),
+            ..._projects.map((project) {
+              final id = (project['id'] ?? '').toString();
+              final name = (project['name'] ?? id).toString();
+              final active = id == _activeProjectId;
+              return ListTile(
+                dense: true,
+                leading: Icon(active ? Icons.folder_special : Icons.folder_outlined, color: active ? TokyoNightColors.blue : TokyoNightColors.comment, size: 20),
+                title: Text(name, style: const TextStyle(fontSize: 13)),
+                subtitle: Text(active ? 'Đang mở' : 'Chạm để chuyển', style: const TextStyle(fontSize: 10, color: TokyoNightColors.comment)),
+                onTap: () { Navigator.pop(sheetContext); _switchToProject(id); },
+                trailing: PopupMenuButton<String>(
+                  onSelected: (action) {
+                    if (action == 'rename') _renameProject(id, name);
+                    if (action == 'delete') _deleteProject(id, name);
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'rename', child: Text('Đổi tên')),
+                    if (!active) const PopupMenuItem(value: 'delete', child: Text('Xóa project')),
+                  ],
+                ),
+              );
+            }),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Future<void> _exportActiveFile() async {
     try {
       final file = await _editorKey.currentState?.exportActiveFile();
@@ -170,6 +325,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
         onExportActiveFile: _exportActiveFile,
         onResetWorkspace: () => _editorKey.currentState?.resetWorkspace() ??
             Future<void>.error(StateError('Editor is not mounted.')),
+        onOpenProjects: _openProjectsSheet,
       ),
       EditorScreen(
         key: _editorKey,
@@ -178,6 +334,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
         onWorkspaceChanged: () {
           if (mounted) setState(() => _workspaceVersion++);
         },
+        onProjectsChanged: _loadProjects,
       ),
       RunnerScreen(
         projectName: _projectName,
@@ -216,13 +373,22 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      _projectName,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    InkWell(
+                      onTap: _openProjectsSheet,
+                      borderRadius: BorderRadius.circular(4),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Flexible(
+                          child: Text(
+                            _projectName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        const Icon(Icons.unfold_more, size: 13, color: TokyoNightColors.blue),
+                      ]),
                     ),
                     Text(
-                      'main · $_activeFile · v0.1.7',
+                      'main · $_activeFile · v0.1.8',
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: TokyoNightColors.comment),
                     ),

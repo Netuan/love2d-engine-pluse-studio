@@ -26,6 +26,7 @@ class ProjectsScreen extends StatefulWidget {
     required this.onExportJson,
     required this.onExportActiveFile,
     required this.onResetWorkspace,
+    required this.onOpenProjects,
   });
 
   final String activeProject;
@@ -45,6 +46,7 @@ class ProjectsScreen extends StatefulWidget {
   final Future<void> Function() onExportJson;
   final Future<void> Function() onExportActiveFile;
   final Future<void> Function() onResetWorkspace;
+  final VoidCallback onOpenProjects;
 
   @override
   State<ProjectsScreen> createState() => _ProjectsScreenState();
@@ -264,6 +266,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       'export-file' => widget.onExportActiveFile,
       _ => null,
     };
+    if (action == 'projects') {
+      widget.onOpenProjects();
+      return;
+    }
     if (action == 'reset-starter') {
       await _resetStarter();
       return;
@@ -334,13 +340,23 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       padding: const EdgeInsets.all(14),
       children: [
         Card(child: Padding(padding: const EdgeInsets.all(13), child: Row(children: [
-          Container(width: 38, height: 38, decoration: BoxDecoration(color: TokyoNightColors.selection, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.layers_rounded, color: TokyoNightColors.blue, size: 20)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.activeProject, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 2),
-            const Text('Project workspace · local', style: TextStyle(fontSize: 11, color: TokyoNightColors.comment)),
-          ])),
+          InkWell(
+            onTap: widget.onOpenProjects,
+            borderRadius: BorderRadius.circular(10),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 38, height: 38, decoration: BoxDecoration(color: TokyoNightColors.selection, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.layers_rounded, color: TokyoNightColors.blue, size: 20)),
+              const SizedBox(width: 12),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Text(widget.activeProject, style: Theme.of(context).textTheme.titleMedium),
+                  const Icon(Icons.unfold_more, size: 14, color: TokyoNightColors.blue),
+                ]),
+                const SizedBox(height: 2),
+                const Text('Project workspace · local', style: TextStyle(fontSize: 11, color: TokyoNightColors.comment)),
+              ]),
+            ]),
+          ),
+          const Spacer(),
           PopupMenuButton<String>(
             enabled: !_busy,
             icon: const Icon(Icons.add_rounded, color: TokyoNightColors.blue),
@@ -356,6 +372,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             icon: const Icon(Icons.more_vert_rounded, size: 20),
             onSelected: _workspaceTransfer,
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'projects', child: ListTile(dense: true, leading: Icon(Icons.folder_copy), title: Text('Quản lý project'))),
               PopupMenuItem(value: 'import-files', child: ListTile(dense: true, leading: Icon(Icons.file_open_outlined), title: Text('Nhập file'))),
               PopupMenuItem(value: 'import-project', child: ListTile(dense: true, leading: Icon(Icons.folder_zip_outlined), title: Text('Nhập project'))),
               PopupMenuDivider(),
@@ -383,7 +400,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 _folder = parent;
               }),
               tooltip: 'Lùi lên thư mục cha',
-              icon: const Icon(Icons.arrow_upward_rounded, size: 18, color: TokyoNightColors.blue),
+              icon: const Icon(Icons.arrow_upward, size: 18, color: TokyoNightColors.blue),
               visualDensity: VisualDensity.compact,
             ),
             Expanded(child: Text('📁 $_folder', overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: TokyoNightColors.yellow))),

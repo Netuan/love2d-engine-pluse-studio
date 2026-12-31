@@ -75,6 +75,21 @@
         ? window.__pluseResetWorkspace()
         : null;
     },
+    listProjects() {
+      return typeof window.__pluseListProjects === "function" ? window.__pluseListProjects() : null;
+    },
+    createProject(name) {
+      return typeof window.__pluseCreateProject === "function" ? window.__pluseCreateProject(name) : null;
+    },
+    switchProject(id) {
+      return typeof window.__pluseSwitchProject === "function" ? window.__pluseSwitchProject(id) : null;
+    },
+    renameProject(id, name) {
+      return typeof window.__pluseRenameProject === "function" ? window.__pluseRenameProject(id, name) : null;
+    },
+    deleteProject(id) {
+      return typeof window.__pluseDeleteProject === "function" ? window.__pluseDeleteProject(id) : null;
+    },
     notifyHost: postToHost,
   };
 })();

@@ -4,6 +4,7 @@ Cập nhật: 31/12/2026
 
 ## Dữ liệu project
 
+- Mỗi project lưu một workspace riêng trong WebView localStorage (`pluse_studio_project_v1:<id>`), có index `pluse_studio_projects_v1`; chuyển project snapshot trước rồi thay toàn bộ `EditorState`. Key cũ `pluse_studio_workspace_v2` được migrate sang project `pluse-starter`.
 - Editor là nguồn dữ liệu nội bộ hiện tại: `buffers` ánh xạ đường dẫn tương đối sang nội dung text; `folders` giữ các thư mục rỗng. Dữ liệu được lưu offline trong WebView `localStorage`.
 - Tab Files của Flutter đọc cùng workspace qua bridge `PluseEditor`; Run lấy snapshot mới nhất từ CodeMirror trước khi tạo `.love`.
 - Đường dẫn phải là tương đối, không chứa `.`/`..`, dấu `:` hoặc ký tự điều khiển. `main.lua` được bảo vệ mặc định; có thể xóa/đổi tên khi xác nhận rõ trong Flutter (force), nhưng `exportProjectSnapshot()` sẽ báo lỗi nếu thiếu entry khi bấm Run. Nút **Khôi phục template mặc định** trong menu Files luôn khôi phục được starter.

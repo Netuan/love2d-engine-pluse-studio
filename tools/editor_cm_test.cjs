@@ -688,6 +688,64 @@ function assertCursorAligned(window, document, expectedLine, expectedCol) {
     assert(!m[1].includes('t.window.highdpi'), 'no deprecated t.window.highdpi');
   });
 
+
+  await test('multi-project create/switch/rename/delete keeps each main.lua isolated', () => {
+    const initial = ew.__pluseListProjects();
+    assert.strictEqual(initial.ok, true);
+    assert.strictEqual(initial.projects.length, 1, 'starts with migrated default project');
+    const defaultId = initial.activeId;
+
+    // Create project A and edit its main.lua + add a file.
+    const created = ew.__pluseCreateProject('Space Shooter');
+    assert.strictEqual(created.ok, true, 'create project A');
+    assert.strictEqual(ew.__pluseListProjects().activeName, 'Space Shooter');
+    const projectA = created.id;
+    const cm = ew.__pluseCm;
+    cm.replaceRange(0, cm.getDoc().length, '-- space shooter main', 0, { focus: false });
+    assert.strictEqual(ew.__pluseCreateFile('player.lua', '-- player').ok, true);
+    assert.strictEqual(ew.__pluseExportProject().files['player.lua'], '-- player');
+    assertCursorAligned(ew, ed, 1, 1);
+
+    // Duplicate / invalid name rejected.
+    assert.strictEqual(ew.__pluseCreateProject('space shooter').ok, false, 'duplicate name rejected');
+    assert.strictEqual(ew.__pluseCreateProject('   ').ok, false, 'empty name rejected');
+
+    // Create project B: fresh starter main.lua, no A files.
+    const createdB = ew.__pluseCreateProject('Puzzle');
+    assert.strictEqual(createdB.ok, true);
+    const projectB = createdB.id;
+    assert.strictEqual(cm.getDoc(), DEFAULTS.main, 'new project gets starter main.lua');
+    assert.strictEqual(ew.__pluseListWorkspace().files.includes('player.lua'), false, 'no files from other project');
+    cm.replaceRange(0, cm.getDoc().length, '-- puzzle main', 0, { focus: false });
+    assert.strictEqual(cm.getDoc(), '-- puzzle main');
+
+    // Switch back to A: edits and extra file restored.
+    assert.strictEqual(ew.__pluseSwitchProject(projectA).ok, true);
+    assert.strictEqual(cm.getDoc(), '-- space shooter main', 'project A main.lua restored');
+    assert.strictEqual(ew.__pluseListWorkspace().files.includes('player.lua'), true, 'project A extra file restored');
+    assertCursorAligned(ew, ed, 1, 1);
+
+    // Rename B, switch, then delete B.
+    assert.strictEqual(ew.__pluseRenameProject(projectB, 'Puzzle 2').ok, true);
+    assert(ew.__pluseListProjects().projects.some((p) => p.id === projectB && p.name === 'Puzzle 2'), 'project renamed');
+    assert.strictEqual(ew.__pluseSwitchProject(projectB).ok, true);
+    assert.strictEqual(cm.getDoc(), '-- puzzle main', 'project B main.lua restored');
+    assert.strictEqual(ew.__pluseDeleteProject(projectB).ok, true);
+    assert(!ew.__pluseListProjects().projects.some((p) => p.id === projectB), 'project B deleted');
+    assert.strictEqual(ew.__pluseListProjects().activeId, projectA, 'switches to remaining project');
+    assert.strictEqual(cm.getDoc(), '-- space shooter main', 'active project remains intact');
+
+    // Clean up: delete A and switch back to default starter project.
+    assert.strictEqual(ew.__pluseDeleteProject(projectA).ok, true);
+    assert.strictEqual(ew.__pluseSwitchProject(defaultId).ok, true);
+    assert.strictEqual(ew.__pluseListProjects().projects.length, 1, 'cannot delete last project');
+    assert.strictEqual(ew.__pluseDeleteProject(defaultId).ok, false, 'last project protected');
+    assert.strictEqual(cm.getDoc(), DEFAULTS.main);
+    assertCursorAligned(ew, ed, 1, 1);
+    const projectMsgs = embed.messages.filter((m) => m.type === 'project');
+    assert(projectMsgs.length >= 4, 'host notified of project changes');
+  });
+
   await test('pagehide persists workspace and no lingering timers/errors', async () => {
     ew.dispatchEvent(new ew.Event('pagehide'));
     await new Promise((r) => setTimeout(r, 30));

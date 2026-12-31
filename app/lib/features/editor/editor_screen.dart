@@ -17,11 +17,13 @@ class EditorScreen extends StatefulWidget {
     required this.activeFile,
     required this.onActiveFileChanged,
     this.onWorkspaceChanged,
+    this.onProjectsChanged,
   });
 
   final String activeFile;
   final ValueChanged<String> onActiveFileChanged;
   final VoidCallback? onWorkspaceChanged;
+  final VoidCallback? onProjectsChanged;
 
   @override
   EditorScreenState createState() => EditorScreenState();
@@ -150,6 +152,28 @@ class EditorScreenState extends State<EditorScreen> {
     await _workspaceCommand('window.PluseEditor?.resetWorkspace?.() ?? {ok: false, error: "Editor chưa sẵn sàng."}');
   }
 
+  Future<Map<String, dynamic>> listProjects() async {
+    final decoded = await _evaluateJson('JSON.stringify(window.PluseEditor?.listProjects?.() ?? null);');
+    if (decoded is! Map) throw StateError('Không đọc được danh sách project.');
+    return Map<String, dynamic>.from(decoded);
+  }
+
+  Future<void> createProject(String name) async {
+    await _workspaceCommand('window.PluseEditor?.createProject(${jsonEncode(name)})');
+  }
+
+  Future<void> switchProject(String id) async {
+    await _workspaceCommand('window.PluseEditor?.switchProject(${jsonEncode(id)})');
+  }
+
+  Future<void> renameProject(String id, String name) async {
+    await _workspaceCommand('window.PluseEditor?.renameProject(${jsonEncode(id)}, ${jsonEncode(name)})');
+  }
+
+  Future<void> deleteProject(String id) async {
+    await _workspaceCommand('window.PluseEditor?.deleteProject(${jsonEncode(id)})');
+  }
+
   Future<Map<String, String>> exportProjectFiles() async {
     return (await exportProjectSnapshot())['files'] as Map<String, String>;
   }
@@ -209,6 +233,10 @@ class EditorScreenState extends State<EditorScreen> {
       }
       if (type == 'workspace') {
         widget.onWorkspaceChanged?.call();
+        return;
+      }
+      if (type == 'project') {
+        widget.onProjectsChanged?.call();
         return;
       }
       if (type != 'file') return;
