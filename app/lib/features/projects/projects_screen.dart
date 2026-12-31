@@ -55,7 +55,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   @override
   void initState() {
     super.initState();
-    _refresh();
+    // IndexedStack builds the Files page before the editor sibling has mounted.
+    // Wait one frame so the editor key can resolve before asking it for files.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _refresh();
+    });
   }
 
   Future<void> _refresh() async {

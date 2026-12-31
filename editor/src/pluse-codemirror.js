@@ -47,7 +47,8 @@ const luaMode = {
     if (style !== "variable") return style;
     const word = stream.current();
     const isCall = /^\s*\(/.test(stream.string.slice(stream.pos));
-    if (word.startsWith("love.") && !isCall) return "builtin";
+    // Keep LÖVE API members visually distinct from ordinary Lua functions.
+    if (word.startsWith("love.")) return "property";
     if (isCall) return "function";
     if (word === "love") return "builtin";
     return style;
@@ -65,8 +66,9 @@ const tokyoHighlight = HighlightStyle.define([
   { tag: [tags.string, tags.special(tags.string), tags.regexp], color: "var(--green)" },
   { tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--comment)", fontStyle: "italic" },
   { tag: [tags.constant(tags.variableName), tags.standard(tags.variableName)], color: "var(--cyan)" },
-  { tag: [tags.function, tags.function(tags.variableName), tags.function(tags.propertyName)], color: "#82aaff", fontWeight: "700" },
-  { tag: [tags.definition(tags.variableName), tags.propertyName, tags.attributeName], color: "#7de0d1" },
+  { tag: [tags.function, tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--blue)", fontWeight: "650" },
+  { tag: [tags.definition(tags.variableName), tags.attributeName], color: "var(--teal)" },
+  { tag: tags.propertyName, color: "var(--love-api)", fontWeight: "600" },
   { tag: [tags.typeName, tags.className], color: "var(--teal)" },
   { tag: tags.variableName, color: "var(--fg)" },
   { tag: [tags.operator, tags.punctuation], color: "var(--fg-muted)" },
@@ -150,7 +152,7 @@ const editorTheme = EditorView.theme(
       color: "var(--cyan)",
       fontWeight: "700",
       opacity: "1",
-      backgroundColor: "rgba(61,105,161,0.30)",
+      backgroundColor: "rgba(61,105,161,0.18)",
       boxShadow: "inset -3px 0 0 var(--cyan)",
     },
     ".cm-lineNumbers .cm-gutterElement.cm-error-gutter": {
@@ -161,7 +163,7 @@ const editorTheme = EditorView.theme(
       boxShadow: "inset -2px 0 0 var(--red)",
     },
     ".cm-activeLine": {
-      backgroundColor: "rgba(54,91,143,0.25)",
+      backgroundColor: "rgba(54,91,143,0.13)",
       boxShadow: "inset 3px 0 0 var(--blue)",
     },
     ".cm-error-line": {
@@ -169,14 +171,14 @@ const editorTheme = EditorView.theme(
       boxShadow: "inset 2px 0 0 var(--red)",
     },
     ".cm-content ::selection": {
-      backgroundColor: "rgba(70,125,196,0.62)",
+      backgroundColor: "rgba(70,125,196,0.42)",
       color: "inherit",
     },
     ".cm-content::selection": {
-      backgroundColor: "rgba(70,125,196,0.62)",
+      backgroundColor: "rgba(70,125,196,0.42)",
     },
     ".cm-selectionBackground": {
-      backgroundColor: "rgba(70,125,196,0.48)",
+      backgroundColor: "rgba(70,125,196,0.34)",
     },
   },
   { dark: true }

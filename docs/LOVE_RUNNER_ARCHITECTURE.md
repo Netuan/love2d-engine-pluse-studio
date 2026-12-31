@@ -23,7 +23,8 @@ sequenceDiagram
     S->>S: Tạo project.love trong cache
     S->>P: Tạo content URI chỉ đọc
     S->>R: ACTION_SEND + EXTRA_STREAM + read grant
-    R->>L: Mở URI bằng IntentReceiverActivity
+    R->>R: Sao chép content URI vào cache riêng của Runner
+    R->>L: Mở file path nội bộ bằng IntentReceiverActivity
     L->>L: Chạy main.lua
     U->>L: Back
     L-->>S: Android quay lại app trước đó
@@ -38,7 +39,7 @@ Studio gọi MethodChannel `studio.pluse.love/runner`:
 - Nếu Runner chưa cài, Studio báo cài companion APK. Không mở chooser chung và không ghi project ra shared storage.
 - FileProvider chỉ chia sẻ `cache/love_runs/`; project tối đa 24 MiB text; reject absolute path, `..`, backslash và control character. Archive giữ file Lua/JSON/Markdown đang có trong workspace.
 
-Runner upstream có `IntentReceiverActivity` nhận `ACTION_SEND` và chuyển URI cho `GameActivity`. Đừng tự tạo Activity thay thế nếu upstream đã xử lý intent này.
+Runner upstream có `IntentReceiverActivity` nhận `ACTION_SEND`, nhưng chuyển nguyên `content://` URI thành đối số đường dẫn cho LÖVE. `boot.lua` không mở được URI này. `tools/prepare_runner_intent.py` vá receiver của đúng commit upstream đã pin: chép stream (tối đa 24 MiB) vào cache riêng của Runner, dọn archive cũ hơn 24 giờ, rồi chuyển `file://` URI nội bộ cho `GameActivity`. Không sửa source upstream trong repo; CI áp patch sau khi checkout và dừng nếu source không còn khớp.
 
 ## Build và phát hành
 

@@ -6,6 +6,12 @@ on:
     branches: [main]
     paths:
       - "native/**"
+      - "app/**"
+      - "editor/**"
+      - "tools/bundle_editor.py"
+      - "tools/prepare_runner_intent.py"
+      - "tools/prepare_studio_runner.py"
+      - ".github/workflows/flutter-android.yml"
 
 jobs:
   build-apk:
@@ -35,6 +41,8 @@ jobs:
           git -C "$RUNNER_TEMP/love-android" fetch --depth 1 origin "$LOVE_ANDROID_COMMIT"
           git -C "$RUNNER_TEMP/love-android" checkout --detach "$LOVE_ANDROID_COMMIT"
           git -C "$RUNNER_TEMP/love-android" submodule update --init --depth 1 --recursive
+      - name: Make shared LÖVE archives readable by boot.lua
+        run: python3 tools/prepare_runner_intent.py --love-android "$RUNNER_TEMP/love-android"
       - name: Brand companion package as Pluse Runner
         working-directory: ${{ runner.temp }}/love-android
         run: |
