@@ -43,13 +43,13 @@ import { tags } from "@lezer/highlight";
 const luaLanguage = StreamLanguage.define(lua);
 
 const tokyoHighlight = HighlightStyle.define([
-  { tag: [tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword], color: "var(--purple)", fontWeight: "700" },
+  { tag: [tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword], color: "#e0a8ff", fontWeight: "700" },
   { tag: tags.operatorKeyword, color: "var(--purple)" },
   { tag: tags.keyword, color: "var(--purple)", fontWeight: "600" },
   { tag: tags.self, color: "var(--blue)", fontWeight: "600" },
   { tag: [tags.bool, tags.null], color: "var(--orange)" },
   { tag: [tags.number, tags.integer, tags.float], color: "var(--orange)" },
-  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: "var(--green)" },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: "#b8ed91" },
   { tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--comment)", fontStyle: "italic" },
   { tag: [tags.constant(tags.variableName), tags.standard(tags.variableName)], color: "var(--cyan)" },
   { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--blue)", fontWeight: "600" },
@@ -134,11 +134,11 @@ const editorTheme = EditorView.theme(
       textSizeAdjust: "100%",
     },
     ".cm-lineNumbers .cm-gutterElement.cm-activeLineGutter": {
-      color: "var(--fg)",
+      color: "var(--cyan)",
       fontWeight: "700",
       opacity: "1",
-      backgroundColor: "rgba(130,170,255,0.10)",
-      boxShadow: "inset -2px 0 0 rgba(130,170,255,0.75)",
+      backgroundColor: "rgba(61,105,161,0.30)",
+      boxShadow: "inset -3px 0 0 var(--cyan)",
     },
     ".cm-lineNumbers .cm-gutterElement.cm-error-gutter": {
       color: "var(--red)",
@@ -148,19 +148,22 @@ const editorTheme = EditorView.theme(
       boxShadow: "inset -2px 0 0 var(--red)",
     },
     ".cm-activeLine": {
-      backgroundColor: "rgba(130,170,255,0.10)",
-      boxShadow: "inset 2px 0 0 rgba(130,170,255,0.85)",
+      backgroundColor: "rgba(54,91,143,0.25)",
+      boxShadow: "inset 3px 0 0 var(--blue)",
     },
     ".cm-error-line": {
       backgroundColor: "rgba(255,117,127,0.12)",
       boxShadow: "inset 2px 0 0 var(--red)",
     },
     ".cm-content ::selection": {
-      backgroundColor: "rgba(130,170,255,0.42)",
+      backgroundColor: "rgba(70,125,196,0.62)",
       color: "inherit",
     },
     ".cm-content::selection": {
-      backgroundColor: "rgba(130,170,255,0.42)",
+      backgroundColor: "rgba(70,125,196,0.62)",
+    },
+    ".cm-selectionBackground": {
+      backgroundColor: "rgba(70,125,196,0.48)",
     },
   },
   { dark: true }

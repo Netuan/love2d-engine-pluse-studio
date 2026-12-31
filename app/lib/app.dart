@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'features/chat/ai_chat_screen.dart';
 import 'features/editor/editor_screen.dart';
@@ -35,7 +38,21 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
   String _activeFile = 'main.lua';
   final String _projectName = 'pluse-starter';
 
+  void _selectTab(int index) {
+    if (_index != index) {
+      _dismissKeyboard();
+    }
+    setState(() => _index = index);
+  }
+
+  void _dismissKeyboard() {
+    _editorKey.currentState?.blurInput();
+    FocusManager.instance.primaryFocus?.unfocus();
+    unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));
+  }
+
   void _openFile(String filePath) {
+    _dismissKeyboard();
     setState(() {
       _activeFile = filePath;
       _index = 1;
@@ -48,7 +65,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
   }
 
   void _runProject() {
-    setState(() => _index = 2);
+    _selectTab(2);
   }
 
   @override
@@ -107,7 +124,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      'main · $_activeFile · v0.1.3',
+                      'main · $_activeFile · v0.1.5',
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: TokyoNightColors.comment),
                     ),
@@ -146,7 +163,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
         ),
         child: NavigationBar(
           selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
+          onDestinationSelected: _selectTab,
           destinations: const [
             NavigationDestination(icon: Icon(Icons.folder_outlined), label: 'Files'),
             NavigationDestination(icon: Icon(Icons.code_rounded), label: 'Code'),

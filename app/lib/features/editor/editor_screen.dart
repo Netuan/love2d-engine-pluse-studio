@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -104,6 +105,18 @@ class EditorScreenState extends State<EditorScreen> {
       throw StateError('The project has no main.lua entry file.');
     }
     return result;
+  }
+
+  void blurInput() {
+    if (!_pageReady) return;
+    unawaited(
+      _controller
+          .runJavaScript(
+            "window.__pluseCm?.blur(); "
+            "document.querySelector('.app-shell')?.classList.remove('typing-mode');",
+          )
+          .catchError((Object _) {}),
+    );
   }
 
   void _onHostMessage(JavaScriptMessage message) {
