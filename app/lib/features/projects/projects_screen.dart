@@ -4,6 +4,7 @@ import '../../theme/tokyo_night.dart';
 
 typedef WorkspaceAction = Future<void> Function(String path, [bool force]);
 typedef WorkspaceMoveAction = Future<void> Function(String from, String to, [bool force]);
+typedef WorkspaceCopyAction = Future<void> Function(String from, String to);
 
 class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({
@@ -36,7 +37,7 @@ class ProjectsScreen extends StatefulWidget {
   final Future<void> Function(String path) onCreateFolder;
   final WorkspaceAction onDeletePath;
   final WorkspaceMoveAction onRenamePath;
-  final WorkspaceMoveAction onDuplicatePath;
+  final WorkspaceCopyAction onDuplicatePath;
   final Future<void> Function() onImportFiles;
   final Future<void> Function() onImportProject;
   final Future<void> Function() onExportProject;
