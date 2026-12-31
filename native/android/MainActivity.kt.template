@@ -2,21 +2,36 @@ package {{PACKAGE}}
 
 import android.content.ClipData
 import android.content.Intent
+import android.database.Cursor
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.BufferedOutputStream
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.util.zip.ZipInputStream
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : FlutterActivity() {
     private val runnerChannel = "studio.pluse.love/runner"
     private val ioExecutor = Executors.newSingleThreadExecutor()
+    private var pendingTransferResult: MethodChannel.Result? = null
+    private var pendingExportBytes: ByteArray? = null
+    private var pendingExportName: String? = null
+    private var pendingProjectOnly = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -25,9 +40,289 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getRuntimeStatus" -> result.success(runtimeStatus())
                     "runProject" -> runProject(call.arguments as? Map<*, *>, result)
+                    "importWorkspace" -> importWorkspace(call.arguments as? Map<*, *>, result)
+                    "exportWorkspace" -> exportWorkspace(call.arguments as? Map<*, *>, result)
+                    "exportFile" -> exportFile(call.arguments as? Map<*, *>, result)
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun importWorkspace(arguments: Map<*, *>?, result: MethodChannel.Result) {
+        if (pendingTransferResult != null) {
+            fail(result, "A file operation is already open.")
+            return
+        }
+        val projectOnly = arguments?.get("projectOnly") == true
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, !projectOnly)
+        }
+        pendingTransferResult = result
+        pendingProjectOnly = projectOnly
+        try {
+            startActivityForResult(intent, REQUEST_IMPORT)
+        } catch (error: Exception) {
+            clearPendingTransfer()
+            fail(result, error.message ?: "Could not open the Android file picker.")
+        }
+    }
+
+    private fun exportWorkspace(arguments: Map<*, *>?, result: MethodChannel.Result) {
+        val source = arguments?.get("files") as? Map<*, *>
+        if (source == null) {
+            fail(result, "Project file map is missing.")
+            return
+        }
+        val files = linkedMapOf<String, String>()
+        for ((rawPath, rawContent) in source) {
+            val path = rawPath as? String
+            val content = rawContent as? String
+            if (path == null || content == null || !isSafeProjectPath(path)) {
+                fail(result, "Project contains an invalid file path or value.")
+                return
+            }
+            files[path] = content
+        }
+        val folders = (arguments?.get("folders") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+        if (folders.any { !isSafeProjectPath(it) }) {
+            fail(result, "Project contains an invalid folder path.")
+            return
+        }
+        val format = arguments?.get("format") as? String ?: "zip"
+        val projectName = safeExportName(arguments?.get("projectName") as? String ?: "pluse-project")
+        try {
+            val bytes = if (format == "json") {
+                val payload = JSONObject().put("project", projectName).put("schemaVersion", 1)
+                val fileObject = JSONObject()
+                files.forEach { (path, content) -> fileObject.put(path, content) }
+                payload.put("files", fileObject).put("folders", JSONArray(folders))
+                payload.toString(2).toByteArray(Charsets.UTF_8)
+            } else {
+                val output = ByteArrayOutputStream()
+                ZipOutputStream(BufferedOutputStream(output)).use { zip ->
+                    folders.distinct().sorted().forEach { folder ->
+                        zip.putNextEntry(ZipEntry("$folder/"))
+                        zip.closeEntry()
+                    }
+                    files.toSortedMap().forEach { (path, content) ->
+                        zip.putNextEntry(ZipEntry(path))
+                        zip.write(content.toByteArray(Charsets.UTF_8))
+                        zip.closeEntry()
+                    }
+                }
+                output.toByteArray()
+            }
+            startExport(
+                bytes,
+                when (format) {
+                    "json" -> "application/json"
+                    "love" -> "application/x-love-game"
+                    else -> "application/zip"
+                },
+                "$projectName.${when (format) { "json" -> "json"; "love" -> "love"; else -> "zip" }}",
+                result,
+            )
+        } catch (error: Exception) {
+            fail(result, error.message ?: "Could not prepare project export.")
+        }
+    }
+
+    private fun exportFile(arguments: Map<*, *>?, result: MethodChannel.Result) {
+        val content = arguments?.get("content") as? String
+        val filename = safeExportName(arguments?.get("filename") as? String ?: "code.lua")
+        if (content == null) {
+            fail(result, "File content is missing.")
+            return
+        }
+        startExport(content.toByteArray(Charsets.UTF_8), "text/plain", filename, result)
+    }
+
+    private fun startExport(bytes: ByteArray, mimeType: String, filename: String, result: MethodChannel.Result) {
+        if (pendingTransferResult != null) {
+            fail(result, "A file operation is already open.")
+            return
+        }
+        if (bytes.size > MAX_PROJECT_BYTES) {
+            fail(result, "Export is larger than the 24 MiB project limit.")
+            return
+        }
+        pendingTransferResult = result
+        pendingExportBytes = bytes
+        pendingExportName = filename
+        pendingProjectOnly = false
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = mimeType
+            putExtra(Intent.EXTRA_TITLE, filename)
+        }
+        try {
+            startActivityForResult(intent, REQUEST_EXPORT)
+        } catch (error: Exception) {
+            clearPendingTransfer()
+            fail(result, error.message ?: "Could not open the Android save dialog.")
+        }
+    }
+
+    @Deprecated("Uses the platform document picker for the Android MVP")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_IMPORT && requestCode != REQUEST_EXPORT) return
+        val result = pendingTransferResult ?: return
+        if (resultCode != RESULT_OK || data == null) {
+            clearPendingTransfer()
+            result.success(mapOf("ok" to true, "cancelled" to true))
+            return
+        }
+        if (requestCode == REQUEST_EXPORT) {
+            val uri = data.data
+            val bytes = pendingExportBytes
+            val name = pendingExportName ?: "project"
+            clearPendingTransfer()
+            if (uri == null || bytes == null) {
+                fail(result, "No destination was selected.")
+                return
+            }
+            ioExecutor.execute {
+                try {
+                    contentResolver.openOutputStream(uri, "w")?.use { it.write(bytes) }
+                        ?: throw IllegalStateException("Could not write to the selected destination.")
+                    runOnUiThread { result.success(mapOf("ok" to true, "name" to name)) }
+                } catch (error: Exception) {
+                    runOnUiThread { fail(result, error.message ?: "Project export failed.") }
+                }
+            }
+            return
+        }
+        val uris = mutableListOf<Uri>()
+        data.data?.let(uris::add)
+        data.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(uris::add)
+        }
+        val projectOnly = pendingProjectOnly
+        clearPendingTransfer()
+        ioExecutor.execute {
+            try {
+                val imported = readWorkspaceUris(uris, projectOnly = projectOnly)
+                runOnUiThread { result.success(imported) }
+            } catch (error: Exception) {
+                runOnUiThread { fail(result, error.message ?: "Project import failed.") }
+            }
+        }
+    }
+
+    private fun readWorkspaceUris(uris: List<Uri>, projectOnly: Boolean): Map<String, Any> {
+        if (uris.isEmpty()) throw IllegalArgumentException("No file was selected.")
+        val files = linkedMapOf<String, String>()
+        val folders = linkedSetOf<String>()
+        var totalBytes = 0L
+        var archive = false
+        var projectName = "imported-project"
+        for (uri in uris.distinct()) {
+            val name = queryDisplayName(uri) ?: "imported-file"
+            projectName = name.substringBeforeLast('.', name)
+            val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    totalBytes += count
+                    if (totalBytes > MAX_PROJECT_BYTES) throw IllegalArgumentException("Import is larger than the 24 MiB limit.")
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            } ?: throw IllegalArgumentException("Could not read $name.")
+
+            when {
+                name.endsWith(".zip", true) || name.endsWith(".love", true) -> {
+                    archive = true
+                    ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                        while (true) {
+                            val entry = zip.nextEntry ?: break
+                            val path = entry.name.removeSuffix("/")
+                            if (!isSafeProjectPath(path)) throw IllegalArgumentException("Unsafe path in archive: ${entry.name}")
+                            if (entry.isDirectory) {
+                                folders.add(path)
+                            } else {
+                                val output = ByteArrayOutputStream()
+                                val buffer = ByteArray(8192)
+                                while (true) {
+                                    val count = zip.read(buffer)
+                                    if (count < 0) break
+                                    totalBytes += count
+                                    if (totalBytes > MAX_PROJECT_BYTES) throw IllegalArgumentException("Unpacked project exceeds the 24 MiB limit.")
+                                    output.write(buffer, 0, count)
+                                }
+                                files[path] = decodeUtf8(output.toByteArray(), path)
+                            }
+                            zip.closeEntry()
+                        }
+                    }
+                }
+                name.endsWith(".json", true) -> {
+                    val text = decodeUtf8(bytes, name)
+                    val payload = try { JSONObject(text) } catch (_: Exception) { null }
+                    val projectFiles = payload?.optJSONObject("files")
+                    if (projectFiles == null) {
+                        if (projectOnly) throw IllegalArgumentException("JSON does not contain a project files map.")
+                        files[name] = text
+                    } else {
+                        projectFiles.keys().forEach { path ->
+                            if (!isSafeProjectPath(path)) throw IllegalArgumentException("Unsafe path in project: $path")
+                            files[path] = projectFiles.getString(path)
+                        }
+                        val projectFolders = payload?.optJSONArray("folders") ?: JSONArray()
+                        for (i in 0 until projectFolders.length()) {
+                            val path = projectFolders.getString(i)
+                            if (!isSafeProjectPath(path)) throw IllegalArgumentException("Unsafe folder path: $path")
+                            folders.add(path)
+                        }
+                        archive = true
+                    }
+                }
+                else -> {
+                    if (projectOnly) throw IllegalArgumentException("Choose a Pluse project ZIP or JSON export.")
+                    if (!isSafeProjectPath(name)) throw IllegalArgumentException("Unsupported file name: $name")
+                    files[name] = decodeUtf8(bytes, name)
+                }
+            }
+        }
+        if (files.isEmpty()) throw IllegalArgumentException("The selected project has no importable text files.")
+        return mapOf("ok" to true, "project" to projectName, "archive" to archive, "files" to files, "folders" to folders.toList())
+    }
+
+    private fun decodeUtf8(bytes: ByteArray, name: String): String = try {
+        StandardCharsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes))
+            .toString()
+    } catch (_: Exception) {
+        throw IllegalArgumentException("Binary file is not supported in this text workspace yet: $name")
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        var cursor: Cursor? = null
+        return try {
+            cursor = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            if (cursor != null && cursor.moveToFirst()) cursor.getString(0) else null
+        } finally {
+            cursor?.close()
+        }
+    }
+
+    private fun safeExportName(name: String): String = name
+        .substringAfterLast('/')
+        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        .ifBlank { "pluse-project" }
+
+    private fun clearPendingTransfer() {
+        pendingTransferResult = null
+        pendingExportBytes = null
+        pendingExportName = null
+        pendingProjectOnly = false
     }
 
     private fun runtimeStatus(): Map<String, Any> {
@@ -133,6 +428,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        pendingTransferResult?.success(mapOf("ok" to false, "error" to "Studio was closed during the file operation."))
+        clearPendingTransfer()
         ioExecutor.shutdownNow()
         super.onDestroy()
     }
@@ -141,5 +438,7 @@ class MainActivity : FlutterActivity() {
         private const val RUNNER_PACKAGE = "studio.pluse.runner"
         private const val MAX_PROJECT_BYTES = 24L * 1024L * 1024L
         private const val PROJECT_RETENTION_MS = 24L * 60L * 60L * 1000L
+        private const val REQUEST_IMPORT = 9201
+        private const val REQUEST_EXPORT = 9202
     }
 }

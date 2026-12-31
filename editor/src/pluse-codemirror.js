@@ -40,20 +40,33 @@ import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { tags } from "@lezer/highlight";
 
-const luaLanguage = StreamLanguage.define(lua);
+const luaMode = {
+  ...lua,
+  token(stream, state) {
+    const style = lua.token(stream, state);
+    if (style !== "variable") return style;
+    const word = stream.current();
+    const isCall = /^\s*\(/.test(stream.string.slice(stream.pos));
+    if (word.startsWith("love.") && !isCall) return "builtin";
+    if (isCall) return "function";
+    if (word === "love") return "builtin";
+    return style;
+  },
+};
+const luaLanguage = StreamLanguage.define(luaMode);
 
 const tokyoHighlight = HighlightStyle.define([
-  { tag: [tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword], color: "#e0a8ff", fontWeight: "700" },
-  { tag: tags.operatorKeyword, color: "var(--purple)" },
-  { tag: tags.keyword, color: "var(--purple)", fontWeight: "600" },
+  { tag: [tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword], color: "var(--purple)", fontWeight: "700" },
+  { tag: tags.operatorKeyword, color: "#ff79c6", fontWeight: "600" },
+  { tag: tags.keyword, color: "var(--purple)", fontWeight: "700" },
   { tag: tags.self, color: "var(--blue)", fontWeight: "600" },
-  { tag: [tags.bool, tags.null], color: "var(--orange)" },
+  { tag: [tags.bool, tags.null], color: "#ffb86c", fontWeight: "600" },
   { tag: [tags.number, tags.integer, tags.float], color: "var(--orange)" },
-  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: "#b8ed91" },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: "var(--green)" },
   { tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--comment)", fontStyle: "italic" },
   { tag: [tags.constant(tags.variableName), tags.standard(tags.variableName)], color: "var(--cyan)" },
-  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--blue)", fontWeight: "600" },
-  { tag: [tags.definition(tags.variableName), tags.propertyName, tags.attributeName], color: "var(--teal)" },
+  { tag: [tags.function, tags.function(tags.variableName), tags.function(tags.propertyName)], color: "#82aaff", fontWeight: "700" },
+  { tag: [tags.definition(tags.variableName), tags.propertyName, tags.attributeName], color: "#7de0d1" },
   { tag: [tags.typeName, tags.className], color: "var(--teal)" },
   { tag: tags.variableName, color: "var(--fg)" },
   { tag: [tags.operator, tags.punctuation], color: "var(--fg-muted)" },
@@ -440,8 +453,30 @@ class PluseCodeMirror {
     this.view.requestMeasure();
   }
 
+  renameDocumentKey(oldKey, newKey) {
+    if (oldKey === newKey) return;
+    if (this.currentKey === oldKey) this.currentKey = newKey;
+    const savedState = this.states.get(oldKey);
+    if (savedState) this.states.set(newKey, savedState);
+    this.states.delete(oldKey);
+  }
+
+  clearDocuments() {
+    this.states.clear();
+    this.currentKey = null;
+  }
+
   getDoc() {
     return this.view.state.doc.toString();
+  }
+
+  getTextRange(from, to) {
+    const length = this.view.state.doc.length;
+    return this.view.state.doc.sliceString(Math.max(0, from), Math.min(length, to));
+  }
+
+  getDocLength() {
+    return this.view.state.doc.length;
   }
 
   // ---- selection / cursor ----

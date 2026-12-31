@@ -16,14 +16,14 @@
       --border-strong: #405879;
       --fg: #e6eaff;
       --fg-muted: #b0bad8;
-      --comment: #8290b5;
+      --comment: #7583a8;
       --blue: #82aaff;
       --cyan: #89ddff;
-      --purple: #c792ea;
-      --green: #a9dc76;
-      --teal: #73daca;
-      --yellow: #ffd166;
-      --orange: #ff9e64;
+      --purple: #d6a6ff;
+      --green: #c3e88d;
+      --teal: #7de0d1;
+      --yellow: #ffdb8e;
+      --orange: #ffad73;
       --red: #ff757f;
       --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -976,10 +976,11 @@ return {
         if (!validTabs.includes(activeFile)) validTabs.unshift(activeFile);
         return {
           buffers: saved.buffers,
+          folders: Array.isArray(saved.folders) ? saved.folders.filter((p) => typeof p === "string") : [],
           openTabs: validTabs.length ? validTabs : [activeFile],
           activeFile,
           provider: saved.provider || "openrouter",
-          fontSize: Number(saved.fontSize) || 11.5,
+          fontSize: saved.editorPrefsVersion >= 2 ? (Number(saved.fontSize) || 10.5) : 10.5,
           wordWrap: Boolean(saved.wordWrap),
         };
       }
@@ -987,10 +988,11 @@ return {
       Object.keys(DEFAULT_FILES).forEach((k) => { buffers[k] = DEFAULT_FILES[k].code; });
       return {
         buffers,
+        folders: [],
         openTabs: ["main.lua", "src/pluse_math.lua"],
         activeFile: "main.lua",
         provider: "openrouter",
-        fontSize: 11.5,
+        fontSize: 10.5,
         wordWrap: false,
       };
     }
@@ -1100,7 +1102,9 @@ return {
 
     function workspacePayload() {
       return JSON.stringify({
+        editorPrefsVersion: 2,
         buffers: state.buffers,
+        folders: state.folders,
         openTabs: state.openTabs,
         activeFile: state.activeFile,
         provider: $("#ai-provider-select").value,
@@ -1117,6 +1121,7 @@ return {
 
     function persistWorkspace() {
       try {
+        snapshotActiveDocument();
         const payload = workspacePayload();
         localStorage.setItem(STORAGE_KEY, payload);
         lastStorageBytes = utf8ByteLen(payload);
@@ -1124,6 +1129,12 @@ return {
       } catch {
         if (storageInfoEl) storageInfoEl.textContent = "localStorage unavailable";
       }
+    }
+
+    function snapshotActiveDocument() {
+      if (!cm || !state.activeFile) return;
+      cachedDoc = cm.getDoc();
+      state.buffers[state.activeFile] = cachedDoc;
     }
 
     function schedulePersist() {
@@ -1288,6 +1299,7 @@ return {
 
     function openFile(path) {
       if (state.buffers[path] === undefined) return;
+      if (state.activeFile !== path) snapshotActiveDocument();
       if (!state.openTabs.includes(path)) state.openTabs.push(path);
       state.activeFile = path;
       errorLine = -1;
@@ -1654,8 +1666,6 @@ return {
     // CodeMirror -> app state/callback glue (single doc copy + zero redundant DOM writes)
     function onCodeChanged() {
       if (!cm) return;
-      cachedDoc = cm.getDoc();
-      state.buffers[state.activeFile] = cachedDoc;
       dirtyFiles.add(state.activeFile);
       errorLine = -1;
       setStatusMsg("editor-status-msg", defaultStatusFor(state.activeFile));
@@ -1770,10 +1780,9 @@ return {
         idScanTimer = null;
         if (!cm || fileExtLower(state.activeFile) !== "lua") return;
         const pos = cm.getSelection().head;
-        const buf = cachedDoc;
-        const fromIdx = Math.max(0, buf.lastIndexOf("\n", Math.max(0, pos - 3000)));
-        const toNl = buf.indexOf("\n", Math.min(buf.length, pos + 3000));
-        const chunk = buf.slice(fromIdx, toNl === -1 ? buf.length : toNl);
+        const start = Math.max(0, pos - 3000);
+        const end = Math.min(cm.getDocLength(), pos + 3000);
+        const chunk = cm.getTextRange(start, end);
         const words = chunk.match(/\b[a-zA-Z_][a-zA-Z0-9_]{2,}\b/g) || [];
         const unique = new Set();
         for (let i = 0; i < words.length; i++) {
@@ -1849,8 +1858,7 @@ return {
         return;
       }
       const pos = sel.head;
-      const buf = cachedDoc;
-      const m = buf.slice(Math.max(0, pos - 80), pos).match(/([a-zA-Z_][a-zA-Z0-9_.]*)$/);
+      const m = cm.getTextRange(pos - 80, pos).match(/([a-zA-Z_][a-zA-Z0-9_.]*)$/);
       if (!m || m[1].length < 2) { hideAutocomplete(); return; }
       const prefix = m[1];
       const lower = prefix.toLowerCase();
@@ -1866,10 +1874,8 @@ return {
       }
       if (matches.length < 8) {
         // Use cached identifier list (populated lazily after typing pauses).
-        if (!cachedBufferIds.length && buf.length > 0 && buf.length <= 24000) {
-          const fromIdx = Math.max(0, buf.lastIndexOf("\n", Math.max(0, pos - 3000)));
-          const toNl = buf.indexOf("\n", Math.min(buf.length, pos + 3000));
-          const chunk = buf.slice(fromIdx, toNl === -1 ? buf.length : toNl);
+        if (!cachedBufferIds.length && cm.getDocLength() > 0 && cm.getDocLength() <= 24000) {
+          const chunk = cm.getTextRange(Math.max(0, pos - 3000), Math.min(cm.getDocLength(), pos + 3000));
           const words = chunk.match(/\b[a-zA-Z_][a-zA-Z0-9_]{2,}\b/g) || [];
           const unique = new Set();
           for (let i = 0; i < words.length; i++) {
@@ -2102,6 +2108,216 @@ return {
     $("#ai-provider-select").addEventListener("change", () => persistWorkspace());
 
     // Bridge API for Flutter WebView
+    function safeWorkspacePath(rawPath) {
+      if (typeof rawPath !== "string") return null;
+      const path = rawPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+      if (!path || path.includes(":") || /[\x00-\x1f\x7f]/.test(path)) return null;
+      const parts = path.split("/");
+      if (parts.some((part) => part === "__proto__" || part === "constructor")) return null;
+      return parts.every((part) => part && part !== "." && part !== "..") ? path : null;
+    }
+
+    function publishWorkspaceChange() {
+      persistWorkspace();
+      if (!EMBEDDED && activeView === "files") renderFileList();
+      window.PluseEditor?.notifyHost?.("workspace", {
+        files: Object.keys(state.buffers).sort(),
+        folders: allWorkspaceFolders(),
+      });
+    }
+
+    function workspacePaths(path) {
+      const clean = safeWorkspacePath(path);
+      if (!clean) return [];
+      const files = Object.keys(state.buffers).filter((entry) => entry === clean || entry.startsWith(clean + "/"));
+      const folders = state.folders.filter((entry) => entry === clean || entry.startsWith(clean + "/"));
+      return [...files, ...folders];
+    }
+
+    function allWorkspaceFolders() {
+      const folders = new Set(state.folders);
+      const addParents = (path) => {
+        const parts = path.split("/");
+        for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join("/"));
+      };
+      Object.keys(state.buffers).forEach(addParents);
+      state.folders.forEach(addParents);
+      return [...folders].sort();
+    }
+
+    function createWorkspaceFile(path, content) {
+      const clean = safeWorkspacePath(path);
+      if (!clean) return { ok: false, error: "Tên file hoặc đường dẫn không hợp lệ." };
+      if (Object.prototype.hasOwnProperty.call(state.buffers, clean) || state.folders.includes(clean)) {
+        return { ok: false, error: "File hoặc thư mục đã tồn tại." };
+      }
+      const text = typeof content === "string" ? content : (clean.endsWith(".json") ? "{}\n" : "");
+      state.buffers[clean] = text;
+      dirtyFiles.add(clean);
+      openFile(clean);
+      publishWorkspaceChange();
+      return { ok: true, path: clean };
+    }
+
+    function createWorkspaceFolder(path) {
+      const clean = safeWorkspacePath(path);
+      if (!clean) return { ok: false, error: "Tên thư mục hoặc đường dẫn không hợp lệ." };
+      if (state.folders.includes(clean) || Object.prototype.hasOwnProperty.call(state.buffers, clean)) {
+        return { ok: false, error: "File hoặc thư mục đã tồn tại." };
+      }
+      state.folders.push(clean);
+      const parts = clean.split("/");
+      for (let i = 1; i < parts.length; i++) state.folders.push(parts.slice(0, i).join("/"));
+      state.folders = [...new Set(state.folders)].sort();
+      publishWorkspaceChange();
+      return { ok: true, path: clean };
+    }
+
+    function deleteWorkspacePath(path) {
+      const clean = safeWorkspacePath(path);
+      if (!clean) return { ok: false, error: "Đường dẫn không hợp lệ." };
+      if (clean === "main.lua") return { ok: false, error: "Không thể xóa main.lua vì đây là file chạy chính." };
+      const targets = workspacePaths(clean);
+      if (!targets.length) return { ok: false, error: "Không tìm thấy file hoặc thư mục." };
+      snapshotActiveDocument();
+      for (const target of targets) {
+        delete state.buffers[target];
+        dirtyFiles.delete(target);
+        const tabIndex = state.openTabs.indexOf(target);
+        if (tabIndex !== -1) state.openTabs.splice(tabIndex, 1);
+      }
+      const next = state.openTabs[0] || Object.keys(state.buffers)[0];
+      if (state.activeFile === clean || state.activeFile.startsWith(clean + "/")) {
+        state.activeFile = next;
+        if (!state.openTabs.includes(next)) state.openTabs.push(next);
+        openFile(next);
+      } else {
+        renderTabs();
+      }
+      publishWorkspaceChange();
+      return { ok: true, deleted: targets.length };
+    }
+
+    function renameWorkspacePath(oldPath, newPath) {
+      const from = safeWorkspacePath(oldPath);
+      const to = safeWorkspacePath(newPath);
+      if (!from || !to || to === "main.lua") return { ok: false, error: "Đường dẫn mới không hợp lệ." };
+      if (from === "main.lua") return { ok: false, error: "Không thể đổi tên main.lua vì đây là file chạy chính." };
+      if (to === from || to.startsWith(from + "/")) return { ok: false, error: "Không thể chuyển mục vào bên trong chính nó." };
+      const targets = workspacePaths(from);
+      if (!targets.length) return { ok: false, error: "Không tìm thấy file hoặc thư mục." };
+      const moves = targets.map((source) => [source, to + source.slice(from.length)]);
+      const sourceSet = new Set(targets);
+      if (moves.some(([, dest]) => (Object.prototype.hasOwnProperty.call(state.buffers, dest) || state.folders.includes(dest)) && !sourceSet.has(dest))) {
+        return { ok: false, error: "Đường dẫn đích đã tồn tại." };
+      }
+      snapshotActiveDocument();
+      const fileMoves = moves.filter(([source]) => Object.prototype.hasOwnProperty.call(state.buffers, source));
+      const movedFiles = fileMoves.map(([source, dest]) => [source, dest, state.buffers[source]]);
+      for (const [source] of fileMoves) delete state.buffers[source];
+      for (const [source, dest, content] of movedFiles) state.buffers[dest] = content;
+      const folderMoves = moves.filter(([source]) => state.folders.includes(source));
+      state.folders = state.folders.filter((folder) => !targets.includes(folder));
+      for (const [, dest] of folderMoves) state.folders.push(dest);
+      for (const [source, dest] of fileMoves) {
+        if (dirtyFiles.delete(source)) dirtyFiles.add(dest);
+        const tabIndex = state.openTabs.indexOf(source);
+        if (tabIndex !== -1) state.openTabs[tabIndex] = dest;
+        cm?.renameDocumentKey(source, dest);
+        if (state.activeFile === source) state.activeFile = dest;
+      }
+      state.folders = [...new Set(state.folders)].sort();
+      if (state.buffers[state.activeFile] !== undefined) openFile(state.activeFile);
+      else renderTabs();
+      publishWorkspaceChange();
+      return { ok: true, path: to };
+    }
+
+    function duplicateWorkspacePath(sourcePath, destinationPath) {
+      const from = safeWorkspacePath(sourcePath);
+      const to = safeWorkspacePath(destinationPath);
+      if (!from || !to || to === "main.lua") return { ok: false, error: "Đường dẫn đích không hợp lệ." };
+      const targets = workspacePaths(from);
+      if (!targets.length) return { ok: false, error: "Không tìm thấy file hoặc thư mục." };
+      const copies = targets.map((source) => [source, to + source.slice(from.length)]);
+      if (copies.some(([, dest]) => Object.prototype.hasOwnProperty.call(state.buffers, dest) || state.folders.includes(dest))) {
+        return { ok: false, error: "Đường dẫn đích đã tồn tại." };
+      }
+      snapshotActiveDocument();
+      for (const [source, dest] of copies) {
+        if (Object.prototype.hasOwnProperty.call(state.buffers, source)) {
+          state.buffers[dest] = state.buffers[source];
+          dirtyFiles.add(dest);
+        } else {
+          state.folders.push(dest);
+        }
+      }
+      state.folders = [...new Set(state.folders)].sort();
+      publishWorkspaceChange();
+      return { ok: true, path: to };
+    }
+
+    function replaceWorkspace(files, folders = []) {
+      if (!files || typeof files !== "object" || Array.isArray(files)) return { ok: false, error: "Project không chứa danh sách file hợp lệ." };
+      const next = Object.create(null);
+      for (const [rawPath, content] of Object.entries(files)) {
+        const path = safeWorkspacePath(rawPath);
+        if (!path || typeof content !== "string") return { ok: false, error: "Project có đường dẫn hoặc nội dung file không hợp lệ." };
+        next[path] = content;
+      }
+      if (!Object.keys(next).length) return { ok: false, error: "Project đang trống." };
+      const nextFolders = [];
+      for (const rawPath of folders) {
+        const path = safeWorkspacePath(rawPath);
+        if (!path) return { ok: false, error: "Project có đường dẫn thư mục không hợp lệ." };
+        nextFolders.push(path);
+      }
+      cm?.clearDocuments();
+      state.buffers = next;
+      state.folders = [...new Set(nextFolders)].sort();
+      state.openTabs = [next["main.lua"] !== undefined ? "main.lua" : Object.keys(next)[0]];
+      state.activeFile = state.openTabs[0];
+      dirtyFiles.clear();
+      openFile(state.activeFile);
+      publishWorkspaceChange();
+      return { ok: true, files: Object.keys(next).length };
+    }
+
+    function mergeWorkspace(files, folders = []) {
+      if (!files || typeof files !== "object" || Array.isArray(files)) return { ok: false, error: "Không có file hợp lệ để nhập." };
+      const incoming = [];
+      for (const [rawPath, content] of Object.entries(files)) {
+        const path = safeWorkspacePath(rawPath);
+        if (!path || typeof content !== "string") return { ok: false, error: "Project nhập có đường dẫn hoặc nội dung file không hợp lệ." };
+        if (Object.prototype.hasOwnProperty.call(state.buffers, path)) return { ok: false, error: `File đã tồn tại: ${path}` };
+        incoming.push([path, content]);
+      }
+      const nextFolders = [];
+      for (const rawPath of folders) {
+        const path = safeWorkspacePath(rawPath);
+        if (!path) return { ok: false, error: "Project nhập có đường dẫn thư mục không hợp lệ." };
+        nextFolders.push(path);
+      }
+      for (const [path, content] of incoming) {
+        state.buffers[path] = content;
+        dirtyFiles.add(path);
+      }
+      state.folders = [...new Set([...state.folders, ...nextFolders])].sort();
+      publishWorkspaceChange();
+      return { ok: true, files: incoming.length };
+    }
+
+    window.__pluseListWorkspace = () => ({
+      files: Object.keys(state.buffers).sort(),
+      folders: allWorkspaceFolders(),
+    });
+    window.__pluseCreateFile = createWorkspaceFile;
+    window.__pluseCreateFolder = createWorkspaceFolder;
+    window.__pluseDeletePath = deleteWorkspacePath;
+    window.__pluseRenamePath = renameWorkspacePath;
+    window.__pluseDuplicatePath = duplicateWorkspacePath;
+    window.__pluseReplaceWorkspace = replaceWorkspace;
+    window.__pluseMergeWorkspace = mergeWorkspace;
     window.__pluseInsert = insertToken;
     window.__pluseSetDocument = (path, content, options = {}) => {
       state.buffers[path] = content;
@@ -2116,8 +2332,8 @@ return {
     };
     window.__pluseGetDocument = () => ({ path: state.activeFile, content: cm ? cm.getDoc() : "" });
     window.__pluseExportProject = () => {
-      if (cm && state.activeFile) state.buffers[state.activeFile] = cm.getDoc();
-      return { files: { ...state.buffers }, activeFile: state.activeFile };
+      snapshotActiveDocument();
+      return { files: { ...state.buffers }, folders: allWorkspaceFolders(), activeFile: state.activeFile };
     };
 
     // Console logs with level filtering
@@ -2460,12 +2676,14 @@ return {
     window.addEventListener("pagehide", () => {
       clearTimeout(persistTimer);
       persistTimer = null;
+      snapshotActiveDocument();
       persistWorkspace();
     });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         clearTimeout(persistTimer);
         persistTimer = null;
+        snapshotActiveDocument();
         persistWorkspace();
       } else if (activeView === "code" && cm) {
         cm.requestMeasure();

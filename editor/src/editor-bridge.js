@@ -40,6 +40,36 @@
       }
       return null;
     },
+    listWorkspace() {
+      return typeof window.__pluseListWorkspace === "function" ? window.__pluseListWorkspace() : null;
+    },
+    createFile(path, content) {
+      return typeof window.__pluseCreateFile === "function" ? window.__pluseCreateFile(path, content) : null;
+    },
+    createFolder(path) {
+      return typeof window.__pluseCreateFolder === "function" ? window.__pluseCreateFolder(path) : null;
+    },
+    deletePath(path) {
+      return typeof window.__pluseDeletePath === "function" ? window.__pluseDeletePath(path) : null;
+    },
+    renamePath(oldPath, newPath) {
+      return typeof window.__pluseRenamePath === "function" ? window.__pluseRenamePath(oldPath, newPath) : null;
+    },
+    duplicatePath(sourcePath, destinationPath) {
+      return typeof window.__pluseDuplicatePath === "function"
+        ? window.__pluseDuplicatePath(sourcePath, destinationPath)
+        : null;
+    },
+    replaceWorkspace(files, folders = []) {
+      return typeof window.__pluseReplaceWorkspace === "function"
+        ? window.__pluseReplaceWorkspace(files, folders)
+        : null;
+    },
+    mergeWorkspace(files, folders = []) {
+      return typeof window.__pluseMergeWorkspace === "function"
+        ? window.__pluseMergeWorkspace(files, folders)
+        : null;
+    },
     notifyHost: postToHost,
   };
 })();

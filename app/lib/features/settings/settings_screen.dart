@@ -86,7 +86,7 @@ class SettingsScreen extends StatelessWidget {
                 leading: Icon(Icons.info_outline_rounded, color: TokyoNightColors.blue, size: 20),
                 title: Text('Pluse Studio'),
                 subtitle: Text('Editor CodeMirror 6 (v5 perf/kb)'),
-                trailing: Text('v0.1.3', style: TextStyle(fontFamily: 'monospace', color: TokyoNightColors.blue, fontSize: 11)),
+                trailing: Text('v0.1.6', style: TextStyle(fontFamily: 'monospace', color: TokyoNightColors.blue, fontSize: 11)),
               ),
             ],
           ),

@@ -9,6 +9,7 @@ import 'features/presence/presence_badge.dart';
 import 'features/projects/projects_screen.dart';
 import 'features/runner/runner_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'services/workspace/workspace_transfer.dart';
 import 'theme/tokyo_night.dart';
 
 class PluseStudioApp extends StatelessWidget {
@@ -36,7 +37,8 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
   final GlobalKey<EditorScreenState> _editorKey = GlobalKey<EditorScreenState>();
   int _index = 1; // Default to Code tab for fast IDE flow.
   String _activeFile = 'main.lua';
-  final String _projectName = 'pluse-starter';
+  String _projectName = 'pluse-starter';
+  final WorkspaceTransfer _workspaceTransfer = WorkspaceTransfer();
 
   void _selectTab(int index) {
     if (_index != index) {
@@ -68,6 +70,77 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
     _selectTab(2);
   }
 
+  void _workspaceMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _importFiles() async {
+    try {
+      final imported = await _workspaceTransfer.importWorkspace();
+      if (imported == null) return;
+      await _editorKey.currentState?.mergeWorkspace(imported.files, imported.folders);
+      _workspaceMessage('Đã nhập ${imported.files.length} file vào project.');
+    } catch (error) {
+      _workspaceMessage('Nhập file thất bại: $error');
+    }
+  }
+
+  Future<void> _importProject() async {
+    try {
+      final imported = await _workspaceTransfer.importWorkspace(projectOnly: true);
+      if (imported == null) return;
+      if (!mounted) return;
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Thay project hiện tại?'),
+          content: Text('Project "${imported.projectName}" có ${imported.files.length} file. Workspace hiện tại sẽ được thay thế.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Hủy')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Nhập project')),
+          ],
+        ),
+      );
+      if (replace != true || !mounted) return;
+      await _editorKey.currentState?.replaceWorkspace(imported.files, imported.folders);
+      setState(() => _projectName = imported.projectName);
+      _workspaceMessage('Đã nhập project ${imported.projectName}.');
+    } catch (error) {
+      _workspaceMessage('Nhập project thất bại: $error');
+    }
+  }
+
+  Future<void> _exportProject(String format) async {
+    try {
+      final snapshot = await _editorKey.currentState?.exportProjectSnapshot();
+      if (snapshot == null) throw StateError('Editor chưa sẵn sàng.');
+      final name = await _workspaceTransfer.exportProject(
+        files: snapshot['files'] as Map<String, String>,
+        folders: snapshot['folders'] as List<String>,
+        projectName: _projectName,
+        format: format,
+      );
+      if (name != null) _workspaceMessage('Đã xuất $name.');
+    } catch (error) {
+      _workspaceMessage('Xuất project thất bại: $error');
+    }
+  }
+
+  Future<void> _exportActiveFile() async {
+    try {
+      final file = await _editorKey.currentState?.exportActiveFile();
+      if (file == null) throw StateError('Editor chưa sẵn sàng.');
+      final name = await _workspaceTransfer.exportFile(
+        filename: file['path']!,
+        content: file['content']!,
+      );
+      if (name != null) _workspaceMessage('Đã xuất $name.');
+    } catch (error) {
+      _workspaceMessage('Xuất file thất bại: $error');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -75,6 +148,24 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
         activeProject: _projectName,
         activeFile: _activeFile,
         onOpenFile: _openFile,
+        loadWorkspaceIndex: () => _editorKey.currentState?.loadWorkspaceIndex() ??
+            Future<Map<String, List<String>>>.error(StateError('Editor is not mounted.')),
+        onCreateFile: (path) => _editorKey.currentState?.createFile(path) ??
+            Future<void>.error(StateError('Editor is not mounted.')),
+        onCreateFolder: (path) => _editorKey.currentState?.createFolder(path) ??
+            Future<void>.error(StateError('Editor is not mounted.')),
+        onDeletePath: (path) => _editorKey.currentState?.deletePath(path) ??
+            Future<void>.error(StateError('Editor is not mounted.')),
+        onRenamePath: (from, to) => _editorKey.currentState?.renamePath(from, to) ??
+            Future<void>.error(StateError('Editor is not mounted.')),
+        onDuplicatePath: (from, to) => _editorKey.currentState?.duplicatePath(from, to) ??
+            Future<void>.error(StateError('Editor is not mounted.')),
+        onImportFiles: _importFiles,
+        onImportProject: _importProject,
+        onExportProject: () => _exportProject('zip'),
+        onExportLove: () => _exportProject('love'),
+        onExportJson: () => _exportProject('json'),
+        onExportActiveFile: _exportActiveFile,
       ),
       EditorScreen(
         key: _editorKey,
@@ -124,7 +215,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      'main · $_activeFile · v0.1.5',
+                      'main · $_activeFile · v0.1.6',
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: TokyoNightColors.comment),
                     ),

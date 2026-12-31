@@ -1,14 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/tokyo_night.dart';
 
-class _FileEntry {
-  const _FileEntry(this.path, this.kind, {this.isLockedTest = false})
-      : lockedBy = null;
-  final String path;
-  final String kind;
-  final bool isLockedTest;
-  final String? lockedBy;
-}
+typedef WorkspaceAction = Future<void> Function(String path);
+typedef WorkspaceMoveAction = Future<void> Function(String from, String to);
 
 class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({
@@ -16,183 +11,252 @@ class ProjectsScreen extends StatefulWidget {
     required this.activeProject,
     required this.activeFile,
     required this.onOpenFile,
+    required this.loadWorkspaceIndex,
+    required this.onCreateFile,
+    required this.onCreateFolder,
+    required this.onDeletePath,
+    required this.onRenamePath,
+    required this.onDuplicatePath,
+    required this.onImportFiles,
+    required this.onImportProject,
+    required this.onExportProject,
+    required this.onExportLove,
+    required this.onExportJson,
+    required this.onExportActiveFile,
   });
 
   final String activeProject;
   final String activeFile;
   final ValueChanged<String> onOpenFile;
+  final Future<Map<String, List<String>>> Function() loadWorkspaceIndex;
+  final Future<void> Function(String path) onCreateFile;
+  final Future<void> Function(String path) onCreateFolder;
+  final WorkspaceAction onDeletePath;
+  final WorkspaceMoveAction onRenamePath;
+  final WorkspaceMoveAction onDuplicatePath;
+  final Future<void> Function() onImportFiles;
+  final Future<void> Function() onImportProject;
+  final Future<void> Function() onExportProject;
+  final Future<void> Function() onExportLove;
+  final Future<void> Function() onExportJson;
+  final Future<void> Function() onExportActiveFile;
 
   @override
   State<ProjectsScreen> createState() => _ProjectsScreenState();
 }
 
 class _ProjectsScreenState extends State<ProjectsScreen> {
-  static const _files = [
-    _FileEntry('main.lua', 'lua'),
-    _FileEntry('conf.lua', 'lua'),
-    _FileEntry('src/pluse_math.lua', 'lua'),
-    _FileEntry('tests/test_pluse_math.lua', 'test', isLockedTest: true),
-    _FileEntry('.pluse/project.json', 'config'),
-  ];
-
+  Map<String, List<String>> _workspace = const {'files': [], 'folders': []};
   String _query = '';
+  String? _error;
+  bool _loading = true;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      final workspace = await widget.loadWorkspaceIndex();
+      if (mounted) setState(() => _workspace = workspace);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _perform(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await action();
+      await _refresh();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<String?> _askPath({required String title, required String initial, required String hint}) async {
+    final controller = TextEditingController(text: initial);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(hintText: hint, labelText: 'Đường dẫn trong project'),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Hủy')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Xác nhận')),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result?.isEmpty == true ? null : result;
+  }
+
+  Future<void> _create(String kind) async {
+    final value = await _askPath(
+      title: kind == 'folder' ? 'Tạo thư mục' : 'Tạo file',
+      initial: kind == 'folder' ? 'src' : 'src/new_file.lua',
+      hint: kind == 'folder' ? 'vd. assets/images' : 'vd. src/player.lua',
+    );
+    if (value == null || !mounted) return;
+    await _perform(() => kind == 'folder' ? widget.onCreateFolder(value) : widget.onCreateFile(value));
+  }
+
+  Future<void> _rename(String path) async {
+    final value = await _askPath(title: 'Đổi tên / di chuyển', initial: path, hint: 'Đường dẫn mới');
+    if (value == null || value == path || !mounted) return;
+    await _perform(() => widget.onRenamePath(path, value));
+  }
+
+  Future<void> _duplicate(String path) async {
+    final dot = path.lastIndexOf('.');
+    final suggestion = dot > path.lastIndexOf('/') ? '${path.substring(0, dot)}_copy${path.substring(dot)}' : '${path}_copy';
+    final value = await _askPath(title: 'Nhân bản', initial: suggestion, hint: 'Đường dẫn bản sao');
+    if (value == null || !mounted) return;
+    await _perform(() => widget.onDuplicatePath(path, value));
+  }
+
+  Future<void> _delete(String path) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Xóa "$path"?'),
+        content: const Text('Thao tác này xóa file hoặc toàn bộ nội dung thư mục khỏi workspace.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Hủy')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Xóa')),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _perform(() => widget.onDeletePath(path));
+  }
+
+  Future<void> _workspaceTransfer(String action) async {
+    final callback = switch (action) {
+      'import-files' => widget.onImportFiles,
+      'import-project' => widget.onImportProject,
+      'export-zip' => widget.onExportProject,
+      'export-love' => widget.onExportLove,
+      'export-json' => widget.onExportJson,
+      'export-file' => widget.onExportActiveFile,
+      _ => null,
+    };
+    if (callback != null) await _perform(callback);
+  }
+
+  Widget _entry(String path, {required bool folder}) {
+    final selected = !folder && path == widget.activeFile;
+    final extension = folder ? 'DIR' : path.contains('.') ? path.split('.').last.toUpperCase() : 'FILE';
+    final iconColor = folder ? TokyoNightColors.yellow : extension == 'LUA' ? TokyoNightColors.blue : TokyoNightColors.teal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: selected ? TokyoNightColors.selection.withValues(alpha: 0.75) : TokyoNightColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: folder ? null : () => widget.onOpenFile(path),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Row(children: [
+              Icon(folder ? Icons.folder_rounded : Icons.description_outlined, color: iconColor, size: 19),
+              const SizedBox(width: 9),
+              Expanded(child: Text(path, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
+              Text(extension, style: TextStyle(fontSize: 9, color: iconColor, fontWeight: FontWeight.w700)),
+              PopupMenuButton<String>(
+                enabled: !_busy,
+                padding: EdgeInsets.zero,
+                iconSize: 19,
+                onSelected: (action) {
+                  if (action == 'rename') _rename(path);
+                  if (action == 'duplicate') _duplicate(path);
+                  if (action == 'delete') _delete(path);
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'rename', child: ListTile(dense: true, leading: Icon(Icons.drive_file_rename_outline), title: Text('Đổi tên / di chuyển'))),
+                  const PopupMenuItem(value: 'duplicate', child: ListTile(dense: true, leading: Icon(Icons.copy_rounded), title: Text('Nhân bản'))),
+                  const PopupMenuItem(value: 'delete', child: ListTile(dense: true, leading: Icon(Icons.delete_outline), title: Text('Xóa'))),
+                ],
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final trimmed = _query.trim().toLowerCase();
-    final filtered = trimmed.isEmpty
-        ? _files
-        : _files.where((f) => f.path.toLowerCase().contains(trimmed)).toList(growable: false);
+    final query = _query.trim().toLowerCase();
+    final files = (_workspace['files'] ?? const <String>[]).where((path) => path.toLowerCase().contains(query)).toList()..sort();
+    final folders = (_workspace['folders'] ?? const <String>[]).where((path) => path.toLowerCase().contains(query)).toList()..sort();
 
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: TokyoNightColors.selection,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.layers_rounded, color: TokyoNightColors.blue, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(widget.activeProject, style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'GitHub Phase 0 probe OK · local starter template',
-                        style: TextStyle(fontSize: 12, color: TokyoNightColors.comment),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+        Card(child: Padding(padding: const EdgeInsets.all(13), child: Row(children: [
+          Container(width: 38, height: 38, decoration: BoxDecoration(color: TokyoNightColors.selection, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.layers_rounded, color: TokyoNightColors.blue, size: 20)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.activeProject, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 2),
+            const Text('Project workspace · local', style: TextStyle(fontSize: 11, color: TokyoNightColors.comment)),
+          ])),
+          PopupMenuButton<String>(
+            enabled: !_busy,
+            icon: const Icon(Icons.add_rounded, color: TokyoNightColors.blue),
+            onSelected: _create,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'file', child: ListTile(dense: true, leading: Icon(Icons.note_add_outlined), title: Text('Tạo file'))),
+              PopupMenuItem(value: 'folder', child: ListTile(dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Tạo thư mục'))),
+            ],
           ),
-        ),
-        const SizedBox(height: 12),
+          IconButton(onPressed: _busy ? null : _refresh, tooltip: 'Làm mới', icon: const Icon(Icons.refresh_rounded, size: 20)),
+          PopupMenuButton<String>(
+            enabled: !_busy,
+            icon: const Icon(Icons.more_vert_rounded, size: 20),
+            onSelected: _workspaceTransfer,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'import-files', child: ListTile(dense: true, leading: Icon(Icons.file_open_outlined), title: Text('Nhập file'))),
+              PopupMenuItem(value: 'import-project', child: ListTile(dense: true, leading: Icon(Icons.folder_zip_outlined), title: Text('Nhập project'))),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'export-file', child: ListTile(dense: true, leading: Icon(Icons.download_outlined), title: Text('Xuất file đang mở'))),
+              PopupMenuItem(value: 'export-love', child: ListTile(dense: true, leading: Icon(Icons.videogame_asset_outlined), title: Text('Xuất game .love'))),
+              PopupMenuItem(value: 'export-zip', child: ListTile(dense: true, leading: Icon(Icons.archive_outlined), title: Text('Xuất project ZIP'))),
+              PopupMenuItem(value: 'export-json', child: ListTile(dense: true, leading: Icon(Icons.data_object_rounded), title: Text('Sao lưu JSON'))),
+            ],
+          ),
+        ]))),
+        const SizedBox(height: 10),
         TextField(
           onChanged: (value) => setState(() => _query = value),
           style: const TextStyle(fontSize: 13, color: TokyoNightColors.fg),
-          decoration: const InputDecoration(
-            hintText: 'Filter project files...',
-            prefixIcon: Icon(Icons.search_rounded, size: 18, color: TokyoNightColors.comment),
-            isDense: true,
-          ),
+          decoration: const InputDecoration(hintText: 'Tìm file hoặc thư mục', prefixIcon: Icon(Icons.search_rounded, size: 18), isDense: true),
         ),
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'PROJECT FILES',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.0,
-                  fontWeight: FontWeight.w600,
-                  color: TokyoNightColors.comment,
-                ),
-              ),
-              Text(
-                '${filtered.length}/${_files.length}',
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 11,
-                  color: TokyoNightColors.comment,
-                ),
-              ),
-            ],
-          ),
-        ),
-        ...filtered.map((file) {
-          final isSelected = file.path == widget.activeFile;
-          final iconColor = switch (file.kind) {
-            'lua' => TokyoNightColors.blue,
-            'test' => TokyoNightColors.green,
-            _ => TokyoNightColors.purple,
-          };
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => widget.onOpenFile(file.path),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? TokyoNightColors.selection.withValues(alpha: 0.7)
-                      : TokyoNightColors.surfaceElevated,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSelected ? TokyoNightColors.blue : TokyoNightColors.border,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      file.kind == 'test'
-                          ? Icons.verified_outlined
-                          : file.kind == 'config'
-                              ? Icons.data_object_rounded
-                              : Icons.description_outlined,
-                      size: 18,
-                      color: iconColor,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        file.path,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 13,
-                          color: TokyoNightColors.fg,
-                        ),
-                      ),
-                    ),
-                    if (file.lockedBy != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: TokyoNightColors.yellow.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'lock:${file.lockedBy}',
-                          style: const TextStyle(fontSize: 10, color: TokyoNightColors.yellow),
-                        ),
-                      )
-                    else if (file.isLockedTest)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: TokyoNightColors.green.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Text(
-                          'locked',
-                          style: TextStyle(fontSize: 10, color: TokyoNightColors.green),
-                        ),
-                      )
-                    else
-                      const Icon(Icons.chevron_right_rounded,
-                          size: 18, color: TokyoNightColors.comment),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: const TextStyle(color: TokyoNightColors.red, fontSize: 12))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 8), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          const Text('PROJECT FILES', style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w700, color: TokyoNightColors.comment)),
+          Text('${files.length} files · ${folders.length} folders', style: const TextStyle(fontFamily: 'monospace', fontSize: 10, color: TokyoNightColors.comment)),
+        ])),
+        if (_loading) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
+        else if (files.isEmpty && folders.isEmpty) const Padding(padding: EdgeInsets.all(18), child: Text('Workspace chưa sẵn sàng hoặc đang trống.', textAlign: TextAlign.center, style: TextStyle(color: TokyoNightColors.comment)))
+        else ...[
+          ...folders.map((path) => _entry(path, folder: true)),
+          ...files.map((path) => _entry(path, folder: false)),
+        ],
       ],
     );
   }
