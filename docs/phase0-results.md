@@ -403,3 +403,9 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
 - APK test đã tải về workspace: `build-output/apks/pluse-runner.apk` (56,260,426 bytes, SHA-256 `696b3384771c1eeaa81a289aa5f4d462f3c5b15f2266ee7897ca33bf28e35bb7`) và `build-output/apks/pluse-studio.apk` (45,646,862 bytes, SHA-256 `d288bef0a7574a94c19336fb669abe41c17cbdc3f2e624278cb754fd69898d97`). Cả hai có signing block hợp lệ và ZIP CRC sạch.
 - Cách test: cài Pluse Runner trước, sau đó cài Pluse Studio; mở project và bấm Run. APK Runner dùng khóa test tạm, nên đây là bản cài mới để thử, không dùng cập nhật đè một bản Runner ký bằng khóa khác.
 - **Chưa có device proof:** cần xác nhận trên Android thật rằng Studio chuyển `.love` qua Intent, game chạy trong Runner và Back quay về Studio. P0.7/B5 vẫn PARTIAL cho đến lúc có bằng chứng này.
+
+### Code/Run mobile follow-up (31/12/2026)
+
+- Ảnh Run trên Android ghi `[error] Editor did not return a project file map.` Flutter export hiện unwrap tối đa ba lớp JSON và xử lý `files` bị JSON-encode thành string; lỗi shape trả thông báo có kiểu/keys để dễ chẩn đoán tiếp. Runtime WebView thật vẫn cần người dùng xác nhận.
+- CodeMirror 6 giữ một EditorState duy nhất cho document, gutter, cursor và selection. Giảm code font `11.5px → 10.5px`, line height `18px → 16px`, tăng tương phản active line/selection. Regression editor: **23/23 PASS**, bao gồm cursor alignment từng dòng và selection.
+- Đã tách CI Studio khỏi native Runner để chỉnh app/editor không biên dịch lại toàn bộ LÖVE. Studio-only run [`52910376027`](https://github.com/Netuan/love2d-engine-pluse-studio/actions/runs/52910376027) PASS (analyze/test/build/upload); artifact là version `0.1.4+5`. APK tải về `build-output/apks/pluse-studio.apk`, signing block/ZIP CRC PASS, SHA-256 `bbec5c2397e2271f13a16e373926615e261080af18119a04f8d78776b91b9695`.
