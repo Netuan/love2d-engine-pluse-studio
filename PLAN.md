@@ -76,7 +76,7 @@ GitHub repo (mỗi project)
 ### Phase 1 — Lõi app (chưa AI)
 - [ ] Flutter app: danh sách project, tạo/mở project gắn GitHub repo.
 - [ ] Editor Lua (CodeMirror 6), lưu file → commit/push; xử lý conflict bằng diff. *(Nền CodeMirror 6 + test 23/23 đã xong 28/12/2026; còn lưu/commit lên GitHub + xử lý conflict bằng diff)*
-- [ ] Workspace file manager: file/folder CRUD, import/export file và project. *(UI + Android SAF source ZIP/`.love`/JSON đang được nối; chưa có CI/device evidence cho bản hiện tại.)*
+- [ ] Workspace file manager: file/folder CRUD, import/export file và project. *(Studio-only CI run `52924597447` PASS; còn chờ kiểm tra SAF trên Android thật.)*
 - [ ] Bấm Run → gửi `.love` qua Intent tới Pluse Runner companion APK; Back quay về Studio. (stdout/lỗi live chưa có trong MVP)
 - [ ] Presence file-level + soft lock giữa 2 tài khoản.
 - [ ] Tool layer cơ bản (`list/read/write/run/log`).
@@ -86,7 +86,8 @@ GitHub repo (mỗi project)
 - Giảm công việc trên đường gõ: không tạo bản sao chuỗi toàn file cho từng ký tự; snapshot/lưu localStorage theo debounce và khi cần; autocomplete chỉ đọc vùng nhỏ quanh caret.
 - Flutter Files nối vào workspace WebView thay cho danh sách tĩnh: tạo/xóa/nhân bản/đổi tên/di chuyển file hoặc cây thư mục; import/export được mô tả tại `docs/WORKSPACE_FILE_MANAGEMENT.md`.
 - Import/export ZIP, `.love`, JSON và file text dùng Android Storage Access Framework. Import project xác nhận trước khi thay workspace; path collision bị từ chối.
-- **Giới hạn còn lại:** binary asset chưa được hỗ trợ, iOS picker chưa có; APK mới cần CI pass và test gõ/import/export trên máy Android trước khi đánh dấu xong.
+- Studio-only Android CI run [`52924597447`](https://github.com/Netuan/love2d-engine-pluse-studio/actions/runs/52924597447) PASS: `flutter analyze`, test, Gradle APK build và artifact upload. APK version `0.1.6+7`.
+- **Giới hạn còn lại:** binary asset chưa được hỗ trợ, iOS picker chưa có; cần test gõ và SAF import/export trên Android thật trước khi đánh dấu xong.
 
 ### Phase 2 — Trợ lý AI đơn
 - [ ] Chat AI (1 model mạnh) qua provider đã chốt (OpenRouter/BYOK), streaming.

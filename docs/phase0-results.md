@@ -409,3 +409,12 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
 - Ảnh Run trên Android ghi `[error] Editor did not return a project file map.` Flutter export hiện unwrap tối đa ba lớp JSON và xử lý `files` bị JSON-encode thành string; lỗi shape trả thông báo có kiểu/keys để dễ chẩn đoán tiếp. Runtime WebView thật vẫn cần người dùng xác nhận.
 - CodeMirror 6 giữ một EditorState duy nhất cho document, gutter, cursor và selection. Giảm code font `11.5px → 10.5px`, line height `18px → 16px`, tăng tương phản active line/selection. Regression editor: **23/23 PASS**, bao gồm cursor alignment từng dòng và selection.
 - Đã tách CI Studio khỏi native Runner để chỉnh app/editor không biên dịch lại toàn bộ LÖVE. Studio-only run [`52910376027`](https://github.com/Netuan/love2d-engine-pluse-studio/actions/runs/52910376027) PASS (analyze/test/build/upload); artifact là version `0.1.4+5`. APK tải về `build-output/apks/pluse-studio.apk`, signing block/ZIP CRC PASS, SHA-256 `bbec5c2397e2271f13a16e373926615e261080af18119a04f8d78776b91b9695`.
+
+### Lua highlight, performance và workspace tools (31/12/2026)
+
+- Commit `dba2ee9` cập nhật Lua token colors: keyword tím, lời gọi hàm xanh, LÖVE namespace cyan, string xanh lá, number cam và comment dịu; giữ Tokyo Night Deep và font mặc định 10.5px.
+- Gõ code không còn stringify toàn document ở mỗi keystroke. Snapshot/lưu localStorage theo debounce hoặc trước khi đổi file, ẩn app, save, export và Run; autocomplete quét vùng nhỏ quanh caret.
+- Tab Files dùng cùng buffer với CodeMirror: tạo file/thư mục, xóa cây thư mục, nhân bản, đổi tên/di chuyển; import file text hoặc project ZIP/`.love`/JSON; export file, ZIP, `.love`, JSON qua Android Storage Access Framework.
+- `tools/editor_cm_test.cjs`: 23/23 PASS; workspace bridge smoke check: create/rename/duplicate/delete, nested folder, merge/replace và export snapshot PASS; Lua lint 5 file sạch; Lua unit tests 5/5.
+- Studio-only Actions run [`52924597447`](https://github.com/Netuan/love2d-engine-pluse-studio/actions/runs/52924597447) PASS: Flutter analyze/test, Android Gradle build và artifact upload. APK `0.1.6+7`, file local `build-output/apks/pluse-studio.apk`, SHA-256 `e84323fb903a6433162d1f71610a827298fcdd022a735469f8462b1cc9e0b346`.
+- **Chưa có xác nhận thiết bị:** chưa benchmark gõ trên điện thoại và chưa thao tác Android picker thật. Binary assets chưa hỗ trợ trong workspace text; iOS import/export cũng chưa được wiring.
