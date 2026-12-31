@@ -36,6 +36,7 @@ class PortraitWorkspaceShell extends StatefulWidget {
 class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
   final GlobalKey<EditorScreenState> _editorKey = GlobalKey<EditorScreenState>();
   int _index = 1; // Default to Code tab for fast IDE flow.
+  int _workspaceVersion = 0;
   String _activeFile = 'main.lua';
   String _projectName = 'pluse-starter';
   final WorkspaceTransfer _workspaceTransfer = WorkspaceTransfer();
@@ -147,6 +148,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
       ProjectsScreen(
         activeProject: _projectName,
         activeFile: _activeFile,
+        workspaceVersion: _workspaceVersion,
         onOpenFile: _openFile,
         loadWorkspaceIndex: () => _editorKey.currentState?.loadWorkspaceIndex() ??
             Future<Map<String, List<String>>>.error(StateError('Editor is not mounted.')),
@@ -154,9 +156,9 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
             Future<void>.error(StateError('Editor is not mounted.')),
         onCreateFolder: (path) => _editorKey.currentState?.createFolder(path) ??
             Future<void>.error(StateError('Editor is not mounted.')),
-        onDeletePath: (path) => _editorKey.currentState?.deletePath(path) ??
+        onDeletePath: (path, [force = false]) => _editorKey.currentState?.deletePath(path, force) ??
             Future<void>.error(StateError('Editor is not mounted.')),
-        onRenamePath: (from, to) => _editorKey.currentState?.renamePath(from, to) ??
+        onRenamePath: (from, to, [force = false]) => _editorKey.currentState?.renamePath(from, to, force) ??
             Future<void>.error(StateError('Editor is not mounted.')),
         onDuplicatePath: (from, to) => _editorKey.currentState?.duplicatePath(from, to) ??
             Future<void>.error(StateError('Editor is not mounted.')),
@@ -166,11 +168,16 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
         onExportLove: () => _exportProject('love'),
         onExportJson: () => _exportProject('json'),
         onExportActiveFile: _exportActiveFile,
+        onResetWorkspace: () => _editorKey.currentState?.resetWorkspace() ??
+            Future<void>.error(StateError('Editor is not mounted.')),
       ),
       EditorScreen(
         key: _editorKey,
         activeFile: _activeFile,
         onActiveFileChanged: _onEditorFileChanged,
+        onWorkspaceChanged: () {
+          if (mounted) setState(() => _workspaceVersion++);
+        },
       ),
       RunnerScreen(
         projectName: _projectName,
@@ -215,7 +222,7 @@ class _PortraitWorkspaceShellState extends State<PortraitWorkspaceShell> {
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      'main · $_activeFile · v0.1.6',
+                      'main · $_activeFile · v0.1.7',
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: TokyoNightColors.comment),
                     ),

@@ -603,6 +603,91 @@ function assertCursorAligned(window, document, expectedLine, expectedCol) {
     ew.__pluseSetDocument('main.lua', DEFAULTS.main);
   });
 
+
+  await test('Tokyo Night palette is vivid with distinct Lua token colors', () => {
+    const css = Array.from(ed.querySelectorAll('style')).map((x) => x.textContent).join('\n');
+    for (const token of ['--magenta: #ff79c6', '--blue: #82aaff', '--cyan: #89ddff', '--purple: #c792ea', '--love-api: #f78c6c', '--orange: #ff9e64', '--green: #a9dc76']) {
+      assert(css.includes(token), 'palette includes ' + token);
+    }
+    const sample = [
+      'local function love.draw(dt)',
+      '  if self.x and true then',
+      '    love.graphics.circle("fill", 12, 0.5)',
+      '  end',
+      '  -- comment',
+      'end',
+    ].join('\n');
+    const cm = ew.__pluseCm;
+    cm.replaceRange(0, cm.getDoc().length, sample, 0, { focus: false });
+    const clsMap = new Map();
+    ed.querySelectorAll('.cm-line span[class]').forEach((span) => {
+      const cls = span.className.trim().split(/\s+/)[0];
+      if (!clsMap.has(cls)) clsMap.set(cls, new Set());
+      clsMap.get(cls).add(span.textContent);
+    });
+    const colors = new Set();
+    for (const cls of clsMap.keys()) {
+      const esc = cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp('\\.' + esc + '\\s*\\{([^}]*)\\}', 'g');
+      let m;
+      while ((m = re.exec(css))) {
+        if (m[1].includes('color:')) colors.add(m[1].match(/color:([^;]+)/)[1].trim());
+      }
+    }
+    assert(colors.size >= 7, 'at least 7 distinct token colors, got ' + colors.size + ': ' + [...colors].join(', '));
+    const tokenFor = (word) => {
+      for (const [cls, words] of clsMap) if (words.has(word)) return cls;
+      return null;
+    };
+    assert(tokenFor('local'), 'local highlighted');
+    assert.strictEqual(tokenFor('local'), tokenFor('function'), 'declaration keywords share declaration color');
+    assert.notStrictEqual(tokenFor('if'), tokenFor('local'), 'control vs declaration colors differ');
+    assert.notStrictEqual(tokenFor('and'), tokenFor('if'), 'operator keyword vs control colors differ');
+    assert.notStrictEqual(tokenFor('true'), tokenFor('12'), 'boolean vs number colors differ');
+    assert(tokenFor('love.graphics.circle'), 'LÖVE API highlighted');
+    assert(tokenFor('self.x'), 'self highlighted');
+    assert(tokenFor('-- comment'), 'comment highlighted');
+    cm.replaceRange(0, cm.getDoc().length, DEFAULTS.main, 0, { focus: false });
+    assertCursorAligned(ew, ed, 1, 1);
+  });
+
+  await test('workspace folder open/move tree, guarded main.lua and reset starter', () => {
+    const cm = ew.__pluseCm;
+    assert.strictEqual(ew.__pluseDeletePath('main.lua').ok, false, 'main.lua protected by default');
+    assert.strictEqual(ew.__pluseRenamePath('main.lua', 'entry.lua').ok, false, 'main.lua rename protected by default');
+    assert(ew.PluseEditor.resetWorkspace, 'bridge exposes resetWorkspace');
+
+    assert.strictEqual(ew.__pluseCreateFolder('assets').ok, true);
+    assert.strictEqual(ew.__pluseCreateFile('assets/hero.lua', '-- hero\n').ok, true);
+    let idx = ew.__pluseListWorkspace();
+    assert(idx.folders.includes('assets'), 'assets folder listed');
+    assert(idx.files.includes('assets/hero.lua'), 'nested file listed');
+    assert.strictEqual(ew.__pluseRenamePath('assets', 'media').ok, true, 'folder tree moved');
+    idx = ew.__pluseListWorkspace();
+    assert(idx.folders.includes('media') && !idx.folders.includes('assets'), 'folder renamed');
+    assert(idx.files.includes('media/hero.lua') && !idx.files.includes('assets/hero.lua'), 'child file moved with folder');
+    assert.strictEqual(ew.__pluseRenamePath('media', 'media/inner').ok, false, 'cannot move folder into itself');
+    assert.strictEqual(ew.__pluseRenamePath('media/hero.lua', 'main.lua').ok, false, 'cannot overwrite main.lua by moving');
+
+    assert.strictEqual(ew.__pluseDeletePath('main.lua', true).ok, true, 'forced main.lua delete allowed after confirmation');
+    assert(!ew.__pluseListWorkspace().files.includes('main.lua'), 'main.lua removed');
+    assert.notStrictEqual(ew.__pluseGetDocument().path, 'main.lua', 'another file becomes active after deleting main.lua');
+    const restored = ew.__pluseResetWorkspace();
+    assert.strictEqual(restored.ok, true, 'reset restores starter');
+    idx = ew.__pluseListWorkspace();
+    assert(idx.files.includes('main.lua') && !idx.files.includes('media/hero.lua'), 'starter files restored, extras cleared');
+    assert(!idx.folders.includes('media'), 'extra folders cleared');
+    assert.strictEqual(cm.getDoc(), DEFAULTS.main, 'main.lua buffer restored');
+    assertCursorAligned(ew, ed, 1, 1);
+  });
+
+  await test('default conf.lua uses LÖVE 12 top-level highdpi', () => {
+    const m = sourceHtml.match(/"conf\.lua": \{[\s\S]*?code: `([\s\S]*?)`/);
+    assert(m, 'default conf.lua present');
+    assert(m[1].includes('t.highdpi = true'), 'LÖVE 12 t.highdpi');
+    assert(!m[1].includes('t.window.highdpi'), 'no deprecated t.window.highdpi');
+  });
+
   await test('pagehide persists workspace and no lingering timers/errors', async () => {
     ew.dispatchEvent(new ew.Event('pagehide'));
     await new Promise((r) => setTimeout(r, 30));

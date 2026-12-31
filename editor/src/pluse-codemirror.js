@@ -40,38 +40,67 @@ import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { tags } from "@lezer/highlight";
 
+// Extra legacy-mode styles mapped to Lezer highlight tags so Lua tokens get
+// distinct colors (control vs declaration vs operator vs boolean vs LÖVE API).
+const pluseTokenTable = {
+  pluseControl: tags.controlKeyword,
+  pluseOp: tags.operatorKeyword,
+  pluseDecl: tags.definitionKeyword,
+  pluseBool: tags.bool,
+  pluseSelf: tags.self,
+  pluseLove: tags.propertyName,
+};
+
+const LUA_CONTROL = new Set([
+  "if", "then", "else", "elseif", "end", "for", "in", "while", "do", "repeat", "until", "break", "return",
+]);
+const LUA_OPERATOR_KW = new Set(["and", "or", "not"]);
+const LUA_BOOL = new Set(["true", "false", "nil"]);
+
 const luaMode = {
   ...lua,
+  tokenTable: pluseTokenTable,
   token(stream, state) {
     const style = lua.token(stream, state);
-    if (style !== "variable") return style;
     const word = stream.current();
+    if (style === "keyword") {
+      if (LUA_CONTROL.has(word)) return "pluseControl";
+      if (LUA_OPERATOR_KW.has(word)) return "pluseOp";
+      if (LUA_BOOL.has(word)) return "pluseBool";
+      if (word === "local" || word === "function") return "pluseDecl";
+      return style;
+    }
+    if (style !== "variable") return style;
     const isCall = /^\s*\(/.test(stream.string.slice(stream.pos));
-    // Keep LÖVE API members visually distinct from ordinary Lua functions.
-    if (word.startsWith("love.")) return "property";
+    // Keep LÖVE API members, self and function calls visually distinct.
+    if (word === "self" || word.startsWith("self.")) return "pluseSelf";
+    if (word.startsWith("love.") || word === "love") return "pluseLove";
     if (isCall) return "function";
-    if (word === "love") return "builtin";
     return style;
   },
 };
 const luaLanguage = StreamLanguage.define(luaMode);
 
 const tokyoHighlight = HighlightStyle.define([
-  { tag: [tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword], color: "var(--purple)", fontWeight: "700" },
-  { tag: tags.operatorKeyword, color: "#ff79c6", fontWeight: "600" },
+  { tag: tags.controlKeyword, color: "var(--purple)", fontWeight: "700" },
+  { tag: tags.definitionKeyword, color: "var(--magenta)", fontWeight: "700" },
+  { tag: tags.moduleKeyword, color: "var(--cyan)", fontWeight: "700" },
+  { tag: tags.operatorKeyword, color: "var(--magenta)", fontWeight: "600" },
   { tag: tags.keyword, color: "var(--purple)", fontWeight: "700" },
-  { tag: tags.self, color: "var(--blue)", fontWeight: "600" },
-  { tag: [tags.bool, tags.null], color: "#ffb86c", fontWeight: "600" },
-  { tag: [tags.number, tags.integer, tags.float], color: "var(--orange)" },
-  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: "var(--green)" },
+  { tag: tags.self, color: "var(--magenta)", fontWeight: "700" },
+  { tag: [tags.bool, tags.null], color: "var(--orange)", fontWeight: "700" },
+  { tag: [tags.number, tags.integer, tags.float], color: "var(--orange)", fontWeight: "600" },
+  { tag: [tags.string, tags.regexp], color: "var(--green)" },
+  { tag: tags.special(tags.string), color: "var(--yellow)" },
   { tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--comment)", fontStyle: "italic" },
   { tag: [tags.constant(tags.variableName), tags.standard(tags.variableName)], color: "var(--cyan)" },
   { tag: [tags.function, tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--blue)", fontWeight: "650" },
   { tag: [tags.definition(tags.variableName), tags.attributeName], color: "var(--teal)" },
   { tag: tags.propertyName, color: "var(--love-api)", fontWeight: "600" },
-  { tag: [tags.typeName, tags.className], color: "var(--teal)" },
+  { tag: [tags.typeName, tags.className, tags.namespace], color: "var(--yellow)" },
   { tag: tags.variableName, color: "var(--fg)" },
-  { tag: [tags.operator, tags.punctuation], color: "var(--fg-muted)" },
+  { tag: tags.operator, color: "var(--cyan)", fontWeight: "600" },
+  { tag: tags.punctuation, color: "var(--fg-muted)" },
   { tag: [tags.heading], color: "var(--blue)", fontWeight: "700" },
   { tag: [tags.emphasis], fontStyle: "italic" },
   { tag: [tags.strong], fontWeight: "700" },
@@ -152,7 +181,7 @@ const editorTheme = EditorView.theme(
       color: "var(--cyan)",
       fontWeight: "700",
       opacity: "1",
-      backgroundColor: "rgba(61,105,161,0.18)",
+      backgroundColor: "rgba(82,122,200,0.24)",
       boxShadow: "inset -3px 0 0 var(--cyan)",
     },
     ".cm-lineNumbers .cm-gutterElement.cm-error-gutter": {
@@ -163,7 +192,7 @@ const editorTheme = EditorView.theme(
       boxShadow: "inset -2px 0 0 var(--red)",
     },
     ".cm-activeLine": {
-      backgroundColor: "rgba(54,91,143,0.13)",
+      backgroundColor: "rgba(82,122,200,0.18)",
       boxShadow: "inset 3px 0 0 var(--blue)",
     },
     ".cm-error-line": {
@@ -171,14 +200,14 @@ const editorTheme = EditorView.theme(
       boxShadow: "inset 2px 0 0 var(--red)",
     },
     ".cm-content ::selection": {
-      backgroundColor: "rgba(70,125,196,0.42)",
+      backgroundColor: "rgba(82,140,220,0.48)",
       color: "inherit",
     },
     ".cm-content::selection": {
-      backgroundColor: "rgba(70,125,196,0.42)",
+      backgroundColor: "rgba(82,140,220,0.48)",
     },
     ".cm-selectionBackground": {
-      backgroundColor: "rgba(70,125,196,0.34)",
+      backgroundColor: "rgba(82,140,220,0.40)",
     },
   },
   { dark: true }

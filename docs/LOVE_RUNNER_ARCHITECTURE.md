@@ -41,6 +41,8 @@ Studio gọi MethodChannel `studio.pluse.love/runner`:
 
 Runner upstream có `IntentReceiverActivity` nhận `ACTION_SEND`, nhưng chuyển nguyên `content://` URI thành đối số đường dẫn cho LÖVE. `boot.lua` không mở được URI này. `tools/prepare_runner_intent.py` vá receiver của đúng commit upstream đã pin: chép stream (tối đa 24 MiB) vào cache riêng của Runner, dọn archive cũ hơn 24 giờ, rồi chuyển `file://` URI nội bộ cho `GameActivity`. Không sửa source upstream trong repo; CI áp patch sau khi checkout và dừng nếu source không còn khớp.
 
+Ngoài ra, script vá `GameActivity.processOpenGame` để thêm `--excluderenderers vulkan` **sau** đường dẫn game: LÖVE 12 thử backend Vulkan trước OpenGL trên Android 10+ (`src/modules/graphics/Graphics.cpp: rendererOrder = {VULKAN, OPENGL}`), và blend cộng/MSAA/high-DPI trên Vulkan có thể làm sai màu (đã ghi nhận ngôi sao xanh dương/trắng hiển thị thành xanh lá đặc trên thiết bị). `boot.lua` + `arg.lua` đọc `--excluderenderers` từ `GameActivity.getArguments()` trước khi khởi tạo graphics, nên Runner luôn chạy OpenGL ES ổn định mà không cần sửa code game của người dùng. Đổi `conf.lua` mẫu sang `t.highdpi = true` (LÖVE 12 dời khoá này khỏi `t.window`). Bằng chứng nguồn: `love2d/love@ef388d4371f5932491fbdcdd65ac7240e11c31a8` (`Graphics.cpp`, `boot.lua`, `arg.lua`), `love2d/love-android@1c89bb0b2e35ac497e6b8f3f159c73df32cd5cb4` (`GameActivity.java`).
+
 ## Build và phát hành
 
 `.github/workflows/flutter-android.yml` build hai artifact:

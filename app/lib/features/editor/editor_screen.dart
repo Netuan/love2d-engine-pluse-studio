@@ -16,10 +16,12 @@ class EditorScreen extends StatefulWidget {
     super.key,
     required this.activeFile,
     required this.onActiveFileChanged,
+    this.onWorkspaceChanged,
   });
 
   final String activeFile;
   final ValueChanged<String> onActiveFileChanged;
+  final VoidCallback? onWorkspaceChanged;
 
   @override
   EditorScreenState createState() => EditorScreenState();
@@ -116,13 +118,13 @@ class EditorScreenState extends State<EditorScreen> {
     await _workspaceCommand('window.PluseEditor?.createFolder(${jsonEncode(path)})');
   }
 
-  Future<void> deletePath(String path) async {
-    await _workspaceCommand('window.PluseEditor?.deletePath(${jsonEncode(path)})');
+  Future<void> deletePath(String path, [bool force = false]) async {
+    await _workspaceCommand('window.PluseEditor?.deletePath(${jsonEncode(path)}, ${force ? 'true' : 'false'})');
   }
 
-  Future<void> renamePath(String oldPath, String newPath) async {
+  Future<void> renamePath(String oldPath, String newPath, [bool force = false]) async {
     await _workspaceCommand(
-      'window.PluseEditor?.renamePath(${jsonEncode(oldPath)}, ${jsonEncode(newPath)})',
+      'window.PluseEditor?.renamePath(${jsonEncode(oldPath)}, ${jsonEncode(newPath)}, ${force ? 'true' : 'false'})',
     );
   }
 
@@ -142,6 +144,10 @@ class EditorScreenState extends State<EditorScreen> {
     await _workspaceCommand(
       'window.PluseEditor?.mergeWorkspace(${jsonEncode(files)}, ${jsonEncode(folders)})',
     );
+  }
+
+  Future<void> resetWorkspace() async {
+    await _workspaceCommand('window.PluseEditor?.resetWorkspace?.() ?? {ok: false, error: "Editor chưa sẵn sàng."}');
   }
 
   Future<Map<String, String>> exportProjectFiles() async {
@@ -199,6 +205,10 @@ class EditorScreenState extends State<EditorScreen> {
       final type = decoded['type'];
       if (type == 'ready') {
         _markReady();
+        return;
+      }
+      if (type == 'workspace') {
+        widget.onWorkspaceChanged?.call();
         return;
       }
       if (type != 'file') return;

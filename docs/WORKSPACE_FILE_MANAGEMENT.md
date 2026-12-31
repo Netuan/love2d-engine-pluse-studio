@@ -6,14 +6,15 @@ Cập nhật: 31/12/2026
 
 - Editor là nguồn dữ liệu nội bộ hiện tại: `buffers` ánh xạ đường dẫn tương đối sang nội dung text; `folders` giữ các thư mục rỗng. Dữ liệu được lưu offline trong WebView `localStorage`.
 - Tab Files của Flutter đọc cùng workspace qua bridge `PluseEditor`; Run lấy snapshot mới nhất từ CodeMirror trước khi tạo `.love`.
-- Đường dẫn phải là tương đối, không chứa `.`/`..`, dấu `:` hoặc ký tự điều khiển. Không cho xóa hay đổi tên `main.lua`, vì LÖVE cần file entry này.
+- Đường dẫn phải là tương đối, không chứa `.`/`..`, dấu `:` hoặc ký tự điều khiển. `main.lua` được bảo vệ mặc định; có thể xóa/đổi tên khi xác nhận rõ trong Flutter (force), nhưng `exportProjectSnapshot()` sẽ báo lỗi nếu thiếu entry khi bấm Run. Nút **Khôi phục template mặc định** trong menu Files luôn khôi phục được starter.
 - Thư mục cha được suy ra từ đường dẫn file. Tạo thư mục rỗng được lưu riêng và đưa vào ZIP/`.love`.
 
 ## Các thao tác
 
-- Tạo file và thư mục.
+- Tạo file và thư mục (trong thư mục đang mở nếu đang duyệt).
+- Bấm vào thư mục để mở, dùng breadcrumb / "Lùi lên" để đi ngược; danh sách hiện con trực tiếp của thư mục hiện tại.
 - Xóa file hoặc cả cây thư mục.
-- Đổi tên/di chuyển file hoặc cả cây thư mục.
+- Đổi tên/sửa đường dẫn hoặc chọn **Di chuyển tới thư mục** cho file/cây thư mục; chặn tự lồng và trùng đích.
 - Nhân bản file hoặc cả cây thư mục.
 - Nhập một hay nhiều file text vào workspace. Nếu đường dẫn đã tồn tại, thao tác bị từ chối để tránh ghi đè âm thầm.
 - Nhập project ZIP, `.love` hoặc JSON snapshot; người dùng xác nhận trước khi thay workspace.

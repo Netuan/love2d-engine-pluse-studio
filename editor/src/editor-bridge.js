@@ -49,11 +49,11 @@
     createFolder(path) {
       return typeof window.__pluseCreateFolder === "function" ? window.__pluseCreateFolder(path) : null;
     },
-    deletePath(path) {
-      return typeof window.__pluseDeletePath === "function" ? window.__pluseDeletePath(path) : null;
+    deletePath(path, force = false) {
+      return typeof window.__pluseDeletePath === "function" ? window.__pluseDeletePath(path, force) : null;
     },
-    renamePath(oldPath, newPath) {
-      return typeof window.__pluseRenamePath === "function" ? window.__pluseRenamePath(oldPath, newPath) : null;
+    renamePath(oldPath, newPath, force = false) {
+      return typeof window.__pluseRenamePath === "function" ? window.__pluseRenamePath(oldPath, newPath, force) : null;
     },
     duplicatePath(sourcePath, destinationPath) {
       return typeof window.__pluseDuplicatePath === "function"
@@ -68,6 +68,11 @@
     mergeWorkspace(files, folders = []) {
       return typeof window.__pluseMergeWorkspace === "function"
         ? window.__pluseMergeWorkspace(files, folders)
+        : null;
+    },
+    resetWorkspace() {
+      return typeof window.__pluseResetWorkspace === "function"
+        ? window.__pluseResetWorkspace()
         : null;
     },
     notifyHost: postToHost,

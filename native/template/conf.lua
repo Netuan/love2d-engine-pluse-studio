@@ -8,7 +8,7 @@ function love.conf(t)
   t.window.width = 390
   t.window.height = 844
   t.window.resizable = true
-  t.window.highdpi = true
+  t.highdpi = true -- LÖVE 12: moved out of t.window
   t.window.minwidth = 320
   t.window.minheight = 480
 end

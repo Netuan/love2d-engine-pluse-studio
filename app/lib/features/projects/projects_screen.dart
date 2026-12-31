@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../theme/tokyo_night.dart';
 
-typedef WorkspaceAction = Future<void> Function(String path);
-typedef WorkspaceMoveAction = Future<void> Function(String from, String to);
+typedef WorkspaceAction = Future<void> Function(String path, [bool force]);
+typedef WorkspaceMoveAction = Future<void> Function(String from, String to, [bool force]);
 
 class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({
     super.key,
     required this.activeProject,
     required this.activeFile,
+    required this.workspaceVersion,
     required this.onOpenFile,
     required this.loadWorkspaceIndex,
     required this.onCreateFile,
@@ -23,10 +24,12 @@ class ProjectsScreen extends StatefulWidget {
     required this.onExportLove,
     required this.onExportJson,
     required this.onExportActiveFile,
+    required this.onResetWorkspace,
   });
 
   final String activeProject;
   final String activeFile;
+  final int workspaceVersion;
   final ValueChanged<String> onOpenFile;
   final Future<Map<String, List<String>>> Function() loadWorkspaceIndex;
   final Future<void> Function(String path) onCreateFile;
@@ -40,6 +43,7 @@ class ProjectsScreen extends StatefulWidget {
   final Future<void> Function() onExportLove;
   final Future<void> Function() onExportJson;
   final Future<void> Function() onExportActiveFile;
+  final Future<void> Function() onResetWorkspace;
 
   @override
   State<ProjectsScreen> createState() => _ProjectsScreenState();
@@ -48,6 +52,7 @@ class ProjectsScreen extends StatefulWidget {
 class _ProjectsScreenState extends State<ProjectsScreen> {
   Map<String, List<String>> _workspace = const {'files': [], 'folders': []};
   String _query = '';
+  String _folder = '';
   String? _error;
   bool _loading = true;
   bool _busy = false;
@@ -62,11 +67,35 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     });
   }
 
+  @override
+  void didUpdateWidget(covariant ProjectsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.workspaceVersion != oldWidget.workspaceVersion && !_busy) {
+      _refresh();
+    }
+  }
+
+  String _parent(String path) {
+    final index = path.lastIndexOf('/');
+    return index < 0 ? '' : path.substring(0, index);
+  }
+
+  bool _folderExists(String path) {
+    final files = _workspace['files'] ?? const <String>[];
+    final folders = _workspace['folders'] ?? const <String>[];
+    return folders.contains(path) || files.any((entry) => entry.startsWith('$path/'));
+  }
+
   Future<void> _refresh() async {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final workspace = await widget.loadWorkspaceIndex();
-      if (mounted) setState(() => _workspace = workspace);
+      if (mounted) {
+        setState(() {
+          _workspace = workspace;
+          if (_folder.isNotEmpty && !_folderExists(_folder)) _folder = '';
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -76,7 +105,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
 
   Future<void> _perform(Future<void> Function() action) async {
     if (_busy) return;
-    setState(() { _busy = true; _error = null; });
+    if (mounted) setState(() { _busy = true; _error = null; });
     try {
       await action();
       await _refresh();
@@ -109,10 +138,26 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     return result?.isEmpty == true ? null : result;
   }
 
+  Future<bool> _confirmEntryChange(String title, String description) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(description),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Hủy')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Tiếp tục')),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   Future<void> _create(String kind) async {
+    final prefix = _folder.isEmpty ? '' : '$_folder/';
     final value = await _askPath(
       title: kind == 'folder' ? 'Tạo thư mục' : 'Tạo file',
-      initial: kind == 'folder' ? 'src' : 'src/new_file.lua',
+      initial: kind == 'folder' ? '${prefix}new_folder' : '${prefix}new_file.lua',
       hint: kind == 'folder' ? 'vd. assets/images' : 'vd. src/player.lua',
     );
     if (value == null || !mounted) return;
@@ -122,7 +167,45 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   Future<void> _rename(String path) async {
     final value = await _askPath(title: 'Đổi tên / di chuyển', initial: path, hint: 'Đường dẫn mới');
     if (value == null || value == path || !mounted) return;
-    await _perform(() => widget.onRenamePath(path, value));
+    final isEntry = path == 'main.lua';
+    if (isEntry && !(await _confirmEntryChange(
+      'Đổi tên file chạy main.lua?',
+      'LÖVE cần main.lua ở gốc project. Nếu xóa/đổi tên, bấm Run sẽ báo thiếu entry cho tới khi khôi phục template hoặc tạo lại main.lua.',
+    ))) return;
+    if (!mounted) return;
+    await _perform(() => widget.onRenamePath(path, value, isEntry));
+  }
+
+  Future<void> _move(String path) async {
+    final folders = (_workspace['folders'] ?? const <String>[])
+        .where((entry) => entry != path && !entry.startsWith('$path/'))
+        .toList()
+      ..sort();
+    final destination = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text('Di chuyển "$path" tới'),
+        children: [
+          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, ''), child: const Text('Gốc project')),
+          ...folders.map((folder) => SimpleDialogOption(
+            key: ValueKey(folder),
+            onPressed: () => Navigator.pop(dialogContext, folder),
+            child: Text(folder),
+          )),
+        ],
+      ),
+    );
+    if (destination == null || !mounted) return;
+    final name = path.split('/').last;
+    final target = destination.isEmpty ? name : '$destination/$name';
+    if (target == path) return;
+    final isEntry = path == 'main.lua';
+    if (isEntry && !(await _confirmEntryChange(
+      'Di chuyển file chạy main.lua?',
+      'LÖVE cần main.lua ở gốc project. Nếu chuyển đi nơi khác, bấm Run sẽ báo thiếu entry.',
+    ))) return;
+    if (!mounted) return;
+    await _perform(() => widget.onRenamePath(path, target, isEntry));
   }
 
   Future<void> _duplicate(String path) async {
@@ -134,18 +217,40 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   }
 
   Future<void> _delete(String path) async {
+    final isEntry = path == 'main.lua';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Xóa "$path"?'),
-        content: const Text('Thao tác này xóa file hoặc toàn bộ nội dung thư mục khỏi workspace.'),
+        title: Text(isEntry ? 'Xóa file chạy main.lua?' : 'Xóa "$path"?'),
+        content: Text(isEntry
+            ? 'Đây là file entry của LÖVE. Sau khi xóa, bấm Run sẽ báo thiếu main.lua cho tới khi khôi phục template.'
+            : 'Thao tác này xóa file hoặc toàn bộ nội dung thư mục khỏi workspace.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Hủy')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Xóa')),
         ],
       ),
     );
-    if (confirmed == true && mounted) await _perform(() => widget.onDeletePath(path));
+    if (confirmed == true && mounted) await _perform(() => widget.onDeletePath(path, isEntry));
+  }
+
+  Future<void> _resetStarter() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Khôi phục template mặc định?'),
+        content: const Text('Toàn bộ file/folder hiện tại sẽ được thay bằng starter LÖVE mặc định.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Hủy')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Khôi phục')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _perform(() async {
+      await widget.onResetWorkspace();
+      if (mounted) setState(() => _folder = '');
+    });
   }
 
   Future<void> _workspaceTransfer(String action) async {
@@ -158,6 +263,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       'export-file' => widget.onExportActiveFile,
       _ => null,
     };
+    if (action == 'reset-starter') {
+      await _resetStarter();
+      return;
+    }
     if (callback != null) await _perform(callback);
   }
 
@@ -172,13 +281,17 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
-          onTap: folder ? null : () => widget.onOpenFile(path),
+          onTap: folder ? () => setState(() => _folder = path) : () => widget.onOpenFile(path),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             child: Row(children: [
               Icon(folder ? Icons.folder_rounded : Icons.description_outlined, color: iconColor, size: 19),
               const SizedBox(width: 9),
-              Expanded(child: Text(path, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
+              Expanded(child: Text(
+                folder || _folder.isNotEmpty ? path.substring(path.lastIndexOf('/') + 1) : path,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              )),
               Text(extension, style: TextStyle(fontSize: 9, color: iconColor, fontWeight: FontWeight.w700)),
               PopupMenuButton<String>(
                 enabled: !_busy,
@@ -186,11 +299,13 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 iconSize: 19,
                 onSelected: (action) {
                   if (action == 'rename') _rename(path);
+                  if (action == 'move') _move(path);
                   if (action == 'duplicate') _duplicate(path);
                   if (action == 'delete') _delete(path);
                 },
                 itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'rename', child: ListTile(dense: true, leading: Icon(Icons.drive_file_rename_outline), title: Text('Đổi tên / di chuyển'))),
+                  const PopupMenuItem(value: 'move', child: ListTile(dense: true, leading: Icon(Icons.drive_file_move_outline), title: Text('Di chuyển tới thư mục'))),
+                  const PopupMenuItem(value: 'rename', child: ListTile(dense: true, leading: Icon(Icons.drive_file_rename_outline), title: Text('Đổi tên / sửa đường dẫn'))),
                   const PopupMenuItem(value: 'duplicate', child: ListTile(dense: true, leading: Icon(Icons.copy_rounded), title: Text('Nhân bản'))),
                   const PopupMenuItem(value: 'delete', child: ListTile(dense: true, leading: Icon(Icons.delete_outline), title: Text('Xóa'))),
                 ],
@@ -205,8 +320,14 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   @override
   Widget build(BuildContext context) {
     final query = _query.trim().toLowerCase();
-    final files = (_workspace['files'] ?? const <String>[]).where((path) => path.toLowerCase().contains(query)).toList()..sort();
-    final folders = (_workspace['folders'] ?? const <String>[]).where((path) => path.toLowerCase().contains(query)).toList()..sort();
+    final allFiles = (_workspace['files'] ?? const <String>[]).where((path) => path.toLowerCase().contains(query)).toList()..sort();
+    final allFolders = (_workspace['folders'] ?? const <String>[]).where((path) => path.toLowerCase().contains(query)).toList()..sort();
+    final files = query.isEmpty
+        ? allFiles.where((path) => _parent(path) == _folder).toList()
+        : allFiles;
+    final folders = query.isEmpty
+        ? allFolders.where((path) => _parent(path) == _folder).toList()
+        : allFolders;
 
     return ListView(
       padding: const EdgeInsets.all(14),
@@ -241,6 +362,8 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               PopupMenuItem(value: 'export-love', child: ListTile(dense: true, leading: Icon(Icons.videogame_asset_outlined), title: Text('Xuất game .love'))),
               PopupMenuItem(value: 'export-zip', child: ListTile(dense: true, leading: Icon(Icons.archive_outlined), title: Text('Xuất project ZIP'))),
               PopupMenuItem(value: 'export-json', child: ListTile(dense: true, leading: Icon(Icons.data_object_rounded), title: Text('Sao lưu JSON'))),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'reset-starter', child: ListTile(dense: true, leading: Icon(Icons.restore), title: Text('Khôi phục template mặc định'))),
             ],
           ),
         ]))),
@@ -250,10 +373,26 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           style: const TextStyle(fontSize: 13, color: TokyoNightColors.fg),
           decoration: const InputDecoration(hintText: 'Tìm file hoặc thư mục', prefixIcon: Icon(Icons.search_rounded, size: 18), isDense: true),
         ),
+        if (_folder.isNotEmpty) Padding(
+          padding: const EdgeInsets.fromLTRB(0, 10, 0, 0),
+          child: Row(children: [
+            IconButton(
+              onPressed: () => setState(() {
+                final parent = _parent(_folder);
+                _folder = parent;
+              }),
+              tooltip: 'Lùi lên thư mục cha',
+              icon: const Icon(Icons.arrow_upward_rounded, size: 18, color: TokyoNightColors.blue),
+              visualDensity: VisualDensity.compact,
+            ),
+            Expanded(child: Text('📁 $_folder', overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: TokyoNightColors.yellow))),
+            TextButton(onPressed: () => setState(() => _folder = ''), child: const Text('Gốc', style: TextStyle(fontSize: 11))),
+          ]),
+        ),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: const TextStyle(color: TokyoNightColors.red, fontSize: 12))),
         Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 8), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          const Text('PROJECT FILES', style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w700, color: TokyoNightColors.comment)),
-          Text('${files.length} files · ${folders.length} folders', style: const TextStyle(fontFamily: 'monospace', fontSize: 10, color: TokyoNightColors.comment)),
+          Text(_folder.isEmpty ? 'PROJECT FILES' : 'IN: $_folder', style: const TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w700, color: TokyoNightColors.comment)),
+          Text('${allFiles.length} files · ${allFolders.length} folders', style: const TextStyle(fontFamily: 'monospace', fontSize: 10, color: TokyoNightColors.comment)),
         ])),
         if (_loading) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
         else if (files.isEmpty && folders.isEmpty) const Padding(padding: EdgeInsets.all(18), child: Text('Workspace chưa sẵn sàng hoặc đang trống.', textAlign: TextAlign.center, style: TextStyle(color: TokyoNightColors.comment)))

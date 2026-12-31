@@ -14,18 +14,19 @@
       --selection: #202f4b;
       --border: #252e40;
       --border-strong: #394762;
-      --fg: #d5dbea;
-      --fg-muted: #9da9c3;
-      --comment: #707d98;
-      --blue: #87a5db;
-      --cyan: #83c3d4;
-      --purple: #bd9bd4;
-      --green: #a9c58e;
-      --teal: #79b9ad;
-      --yellow: #d2bd8a;
-      --orange: #d99d78;
-      --love-api: #c9a878;
-      --red: #db7d87;
+      --fg: #dce2fa;
+      --fg-muted: #a8b4d4;
+      --comment: #7f8db6;
+      --blue: #82aaff;
+      --cyan: #89ddff;
+      --purple: #c792ea;
+      --magenta: #ff79c6;
+      --green: #a9dc76;
+      --teal: #73daca;
+      --yellow: #ffd166;
+      --orange: #ff9e64;
+      --love-api: #f78c6c;
+      --red: #ff757f;
       --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
       --code-fs: 10.5px;
@@ -904,7 +905,7 @@ function love.conf(t)
   t.window.width = 390
   t.window.height = 844
   t.window.resizable = true
-  t.window.highdpi = true
+  t.highdpi = true -- LÖVE 12
 end`
       },
       "src/pluse_math.lua": {
@@ -2095,12 +2096,7 @@ return {
     $("#btn-reset-workspace").addEventListener("click", () => {
       openConfirm("Khôi phục template mặc định?", "Mọi thay đổi và file tạo thêm trong localStorage sẽ bị xóa.", () => {
         localStorage.removeItem(STORAGE_KEY);
-        state.buffers = {};
-        Object.keys(DEFAULT_FILES).forEach((k) => { state.buffers[k] = DEFAULT_FILES[k].code; });
-        state.openTabs = ["main.lua", "src/pluse_math.lua"];
-        dirtyFiles.clear();
-        openFile("main.lua");
-        persistWorkspace();
+        resetWorkspace();
         showToast("Đã khôi phục template");
       });
     });
@@ -2174,10 +2170,10 @@ return {
       return { ok: true, path: clean };
     }
 
-    function deleteWorkspacePath(path) {
+    function deleteWorkspacePath(path, force = false) {
       const clean = safeWorkspacePath(path);
       if (!clean) return { ok: false, error: "Đường dẫn không hợp lệ." };
-      if (clean === "main.lua") return { ok: false, error: "Không thể xóa main.lua vì đây là file chạy chính." };
+      if (clean === "main.lua" && !force) return { ok: false, error: "main.lua là file chạy chính. Xác nhận để xóa." };
       const targets = workspacePaths(clean);
       if (!targets.length) return { ok: false, error: "Không tìm thấy file hoặc thư mục." };
       snapshotActiveDocument();
@@ -2188,7 +2184,13 @@ return {
         if (tabIndex !== -1) state.openTabs.splice(tabIndex, 1);
       }
       const next = state.openTabs[0] || Object.keys(state.buffers)[0];
-      if (state.activeFile === clean || state.activeFile.startsWith(clean + "/")) {
+      if (!next) {
+        state.activeFile = "";
+        state.openTabs = [];
+        statusMsg.className = "editor-status-msg err";
+        statusMsg.textContent = "Thiếu main.lua — khôi phục template để chạy";
+        renderTabs();
+      } else if (state.activeFile === clean || state.activeFile.startsWith(clean + "/")) {
         state.activeFile = next;
         if (!state.openTabs.includes(next)) state.openTabs.push(next);
         openFile(next);
@@ -2199,11 +2201,11 @@ return {
       return { ok: true, deleted: targets.length };
     }
 
-    function renameWorkspacePath(oldPath, newPath) {
+    function renameWorkspacePath(oldPath, newPath, force = false) {
       const from = safeWorkspacePath(oldPath);
       const to = safeWorkspacePath(newPath);
-      if (!from || !to || to === "main.lua") return { ok: false, error: "Đường dẫn mới không hợp lệ." };
-      if (from === "main.lua") return { ok: false, error: "Không thể đổi tên main.lua vì đây là file chạy chính." };
+      if (!from || !to || (to === "main.lua" && to !== from)) return { ok: false, error: "Đường dẫn mới không hợp lệ." };
+      if (from === "main.lua" && !force) return { ok: false, error: "main.lua là file chạy chính. Xác nhận để đổi tên." };
       if (to === from || to.startsWith(from + "/")) return { ok: false, error: "Không thể chuyển mục vào bên trong chính nó." };
       const targets = workspacePaths(from);
       if (!targets.length) return { ok: false, error: "Không tìm thấy file hoặc thư mục." };
@@ -2229,7 +2231,16 @@ return {
       }
       state.folders = [...new Set(state.folders)].sort();
       if (state.buffers[state.activeFile] !== undefined) openFile(state.activeFile);
-      else renderTabs();
+      else {
+        const next = state.openTabs[0] || Object.keys(state.buffers)[0];
+        if (!next) {
+          state.activeFile = "";
+          state.openTabs = [];
+          statusMsg.className = "editor-status-msg err";
+          statusMsg.textContent = "Thiếu main.lua — khôi phục template để chạy";
+        }
+        renderTabs();
+      }
       publishWorkspaceChange();
       return { ok: true, path: to };
     }
@@ -2308,6 +2319,23 @@ return {
       return { ok: true, files: incoming.length };
     }
 
+    function resetWorkspace() {
+      snapshotActiveDocument();
+      cm?.clearDocuments();
+      state.folders = [];
+      state.buffers = {};
+      Object.keys(DEFAULT_FILES).forEach((k) => { state.buffers[k] = DEFAULT_FILES[k].code; });
+      state.folders = allWorkspaceFolders();
+      state.openTabs = ["main.lua", "src/pluse_math.lua"];
+      state.activeFile = "main.lua"; // avoid openFile() snapshotting a deleted external doc back in
+      dirtyFiles.clear();
+      errorLine = -1;
+      openFile("main.lua");
+      publishWorkspaceChange();
+      return { ok: true, files: Object.keys(state.buffers).length };
+    }
+
+    window.__pluseResetWorkspace = resetWorkspace;
     window.__pluseListWorkspace = () => ({
       files: Object.keys(state.buffers).sort(),
       folders: allWorkspaceFolders(),
@@ -2716,7 +2744,7 @@ return {
     requestAnimationFrame(() => {
       if (cm) cm.requestMeasure();
       updateQuickFades();
-      window.PluseEditor?.notifyHost?.("ready", { engine: "codemirror6", version: "0.1.3" });
+      window.PluseEditor?.notifyHost?.("ready", { engine: "codemirror6", version: "0.1.7" });
       window.__plusePerf.readyAt = Date.now();
     });
   </script>
