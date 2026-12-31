@@ -78,7 +78,7 @@ class EditorScreenState extends State<EditorScreen> {
     // other platforms can return an already-decoded object or nested JSON text.
     for (var depth = 0; decoded is String && depth < 3; depth++) {
       try {
-        decoded = jsonDecode(decoded as String);
+        decoded = jsonDecode(decoded);
       } on FormatException {
         break;
       }

@@ -5,11 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "app/**"
-      - "editor/**"
       - "native/**"
-      - "tools/prepare_studio_runner.py"
-      - ".github/workflows/flutter-android.yml"
 
 jobs:
   build-apk:

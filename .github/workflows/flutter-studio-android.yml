@@ -1,0 +1,61 @@
+name: Build Pluse Studio Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "editor/**"
+      - "native/android/**"
+      - "tools/prepare_studio_runner.py"
+      - "tools/bundle_editor.py"
+      - ".github/workflows/flutter-studio-android.yml"
+
+jobs:
+  build-studio-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android SDK platform
+        run: sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.x"
+          channel: stable
+      - name: Bundle editor assets
+        run: python3 tools/bundle_editor.py
+      - name: Generate and configure Android project
+        working-directory: app
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org studio.pluse .
+          fi
+          if [ -f test/widget_test.dart ] && grep -q "MyApp" test/widget_test.dart; then
+            rm -f test/widget_test.dart
+          fi
+          sed -i 's/id "com.android.application" version "8.1.0"/id "com.android.application" version "8.2.2"/' android/settings.gradle
+          sed -i 's/android.enableJetifier=true/android.enableJetifier=false/' android/gradle.properties
+      - name: Install Pluse Runner launcher glue
+        run: python3 tools/prepare_studio_runner.py --android-project app/android
+      - name: Analyze and test
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze
+          if [ -d test ] && [ -n "$(ls -A test)" ]; then flutter test; fi
+      - name: Build Studio APK
+        working-directory: app
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pluse-studio-android-release
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
