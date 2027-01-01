@@ -445,3 +445,15 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
 - **Bằng chứng local:** `tools/editor_cm_test.cjs` **27/27 PASS**, trong đó test multi-project: tạo A sửa `main.lua` + thêm `player.lua`, tạo B có starter sạch, chuyển qua lại khôi phục đúng từng `main.lua`/file, đổi tên/xoá B, chặn xoá project cuối, chặn tên trùng/rỗng, kiểm tra message `project` gửi host. `python3 tools/bundle_editor.py` 0 external script; Lua lint 5/5 + unit Lua 5/5.
 - **Risk đã xét khi làm đợt B:** mất data khi chuyển (snapshot + persist trước), trạng thái CM cũ (clearDocuments trong replaceWorkspace), localStorage lỗi/parse hỏng (try/catch + fallback starter), trùng tên/id, xoá project đang mở hoặc project cuối, race `ready` ↔ `listProjects()` (await `_ready.future`), Files không refresh (message `workspace` tăng `workspaceVersion`).
 - **Chưa xác minh:** CI build APK v0.1.8 + Runner đã vá OpenGL ES và **xác nhận trên máy thật** (tạo/chuyển project, chạy game đợt A hết xanh lá, cảm giác gõ).
+
+### CI & phát hành v0.1.8 (Studio + Runner OpenGL ES) (01/01/2027)
+
+- Commit `5c1c1b0` (đợt A + B): `Editor Tests (CodeMirror 6)` run **52944691832 success** (27/27 PASS, bundle đồng bộ); `Build Pluse Studio Android APK` run **52944691853 success**; `Build Android APKs (Pluse Studio + Pluse Runner)` run **52944691969 success** (đã áp `tools/prepare_runner_intent.py` lên source pin, biên dịch LÖVE 12.0 thành công với patch `GameActivity`); `Sign Pluse Runner test APK` run **53109880264 success** (`apksigner verify` qua).
+- APK đã tải & kiểm tra:
+  - `Pluse-Studio-v0.1.8.apk`: 46,655,806 bytes, SHA-256 `702509a9afc40f82412339a8bd3990aeb729d7e722e3815502f623f79b4e46b7`; `assets/flutter_assets/assets/editor/index.html` khớp byte-for-byte với repo, có `__pluseListProjects`/`__pluseCreateProject`/`__pluseSwitchProject`/`__pluseRenameProject`/`__pluseDeleteProject`, `pluse_studio_projects_v1`, `--magenta: #ff79c6`, `__pluseResetWorkspace`, `version: "0.1.8"`, không còn legacy cursor watcher.
+  - `Pluse-Runner-v0.1.8.apk`: 56,260,426 bytes, SHA-256 `8e41bdc6a7b94397f7b499a0c87079ff8f1743f6b7fe174423b0354e64f7ac66`, 1033 entries; dex có `--excluderenderers`, `vulkan`, `copyGameToCache`; có `liblove.so`. **Runner bản ký test này là bản cài mới**, không cập nhật đè bản ký khóa khác.
+- GitHub Release **v0.1.8**: https://github.com/Netuan/love2d-engine-pluse-studio/releases/tag/v0.1.8
+  - https://github.com/Netuan/love2d-engine-pluse-studio/releases/download/v0.1.8/Pluse-Studio-v0.1.8.apk
+  - https://github.com/Netuan/love2d-engine-pluse-studio/releases/download/v0.1.8/Pluse-Runner-v0.1.8.apk
+  - CLI (repo private): `gh release download v0.1.8 -R Netuan/love2d-engine-pluse-studio -p 'Pluse-Studio-v0.1.8.apk'` và tương tự cho `Pluse-Runner-v0.1.8.apk`.
+- **Chưa có device proof:** vẫn cần người dùng cài cả hai APK v0.1.8 trên Android thật, bấm Run với `main.lua` tự viết để xác nhận hết xanh lá, chuyển project, mở/di chuyển folder và đo cảm giác gõ.
