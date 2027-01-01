@@ -457,3 +457,11 @@ Kiểm tra tĩnh: `python3 tools/bundle_editor.py` OK (0 external script); scrip
   - https://github.com/Netuan/love2d-engine-pluse-studio/releases/download/v0.1.8/Pluse-Runner-v0.1.8.apk
   - CLI (repo private): `gh release download v0.1.8 -R Netuan/love2d-engine-pluse-studio -p 'Pluse-Studio-v0.1.8.apk'` và tương tự cho `Pluse-Runner-v0.1.8.apk`.
 - **Chưa có device proof:** vẫn cần người dùng cài cả hai APK v0.1.8 trên Android thật, bấm Run với `main.lua` tự viết để xác nhận hết xanh lá, chuyển project, mở/di chuyển folder và đo cảm giác gõ.
+
+### Public hóa repo để chia sẻ link APK (01/01/2027)
+
+- Người dùng báo link release trả **404 khi gửi cho người khác** do repo private (GitHub trả 404 cho người chưa có quyền). Đã xác nhận chọn **public hóa repo hiện tại** thay vì tạo mirror hoặc mời collaborator.
+- Trước khi đổi: quét `git log --all -p` (trừ bundle lớn) + working tree theo mẫu `gh[pousr]_`, `sk-`, `AIza`, Bearer token → **0 kết quả**; `.agents/`, `.env*` nằm trong `.gitignore`.
+- `gh repo edit Netuan/love2d-engine-pluse-studio --visibility public --accept-visibility-change-consequences` → `PUBLIC`.
+- Kiểm chứng **không xác thực** (curl): repo page `200`, release page `200`, cả `Pluse-Studio-v0.1.8.apk` và `Pluse-Runner-v0.1.8.apk` trả `206` + `application/vnd.android.package-archive`.
+- Lưu ý: Runner APK v0.1.8 ký bằng **test keystore tạm**; nếu sau này đổi khóa ký thì người cài bản này phải gỡ cài đặt trước khi cài bản mới.
